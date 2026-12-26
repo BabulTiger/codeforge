@@ -128,7 +128,10 @@ function isBoundary(meta, i, lang, lines) {
  */
 function splitIntoChunks(content, opts = {}) {
   const original = U.normalizeEol(content);
-  const lines = original.split('\n');
+  const rawLines = original.split('\n');
+  // a trailing newline is not an extra line: pop it so an exact-multiple file stays in one chunk
+  const trailingNewline = rawLines.length > 1 && rawLines[rawLines.length - 1] === '';
+  const lines = trailingNewline ? rawLines.slice(0, -1) : rawLines;
   const language = opts.language || detectLanguage(opts.file, original);
   const maxLines = Math.max(5, Number(opts.maxLines) || 500);
   const minLines = Math.max(1, Math.min(maxLines, Number(opts.minLines) || Math.floor(maxLines * 0.4)));
@@ -159,7 +162,7 @@ function splitIntoChunks(content, opts = {}) {
     const a = cuts[c]; const b = cuts[c + 1];
     if (b <= a) continue;
     const slice = lines.slice(a, b);
-    const text = slice.join('\n') + (b < lines.length ? '\n' : '');
+    const text = slice.join('\n') + (b < lines.length ? '\n' : (trailingNewline ? '\n' : ''));
     const hard = b - a >= maxLines && !boundaries.includes(b);
     chunks.push({ index: chunks.length, startLine: a + 1, endLine: b, lines: b - a, bytes: U.byteLength(text), content: text, reason: c === 0 ? 'start' : (hard ? 'hard-cut' : 'safe-boundary') });
   }

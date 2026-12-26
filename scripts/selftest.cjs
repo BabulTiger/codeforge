@@ -18,6 +18,10 @@ const VF = require(path.join(ROOT, 'src', 'verifier.cjs'));
 const SC = require(path.join(ROOT, 'src', 'scheduler.cjs'));
 const MT = require(path.join(ROOT, 'src', 'metrics.cjs'));
 const BP = require(path.join(ROOT, 'src', 'blueprints', 'index.cjs'));
+const PW = require(path.join(ROOT, 'src', 'parwriter.cjs'));
+const DG = require(path.join(ROOT, 'src', 'depgraph.cjs'));
+const CM = require(path.join(ROOT, 'src', 'codemetrics.cjs'));
+const SV = require(path.join(ROOT, 'src', 'semver.cjs'));
 const REG = require(path.join(ROOT, 'src', 'registry.cjs'));
 const SERVER = require(path.join(ROOT, 'src', 'server.cjs'));
 
@@ -303,8 +307,8 @@ async function main() {
 
   /* ------------------------------------------------------------ blueprints */
   group('blueprints');
-  record('registry has 7 blueprints with unique ids', () => {
-    const ids = BP.listBlueprints().map((b) => b.id); eq(ids.length, 7); eq(new Set(ids).size, 7); throws(() => BP.getBlueprint('nope'), /unknown blueprint/);
+  record('registry has 13 blueprints with unique ids', () => {
+    const ids = BP.listBlueprints().map((b) => b.id); eq(ids.length, 13); eq(new Set(ids).size, 13); throws(() => BP.getBlueprint('nope'), /unknown blueprint/);
   });
   record('every blueprint generates placeholder-free deterministic output', () => {
     for (const b of BP.listBlueprints()) {
@@ -332,15 +336,50 @@ async function main() {
     eq(BP.pickBlueprint('express-api'), 'node-express-rest'); eq(BP.pickBlueprint('fastapi'), 'python-fastapi'); eq(BP.pickBlueprint('react-vite'), 'react-vite'); eq(BP.pickBlueprint('html-static'), 'static-html'); eq(BP.pickBlueprint(undefined, 'cli tool'), 'cli-tool');
   });
 
+  /* ------------------------------------------------------------ parallel engines */
+  group('parallel engines');
+  record('parwriter: parallel write of 8 files verifies content and ledger', async () => {
+    const root = tmp('cf-selftest-pw-');
+    const files = {}; for (let i = 0; i < 8; i++) files[`src/p${i}.js`] = `export function p${i}(x) {\n  return x + ${i};\n}\n`;
+    const r = await PW.writeFilesParallel(root, files, { concurrency: 4, maxChunkLines: 500 });
+    eq(r.ok, true); eq(r.count, 8); eq(r.lines, 24); eq(r.failed.length, 0);
+    eq(U.sha256(fs.readFileSync(path.join(root, 'src', 'p5.js'), 'utf8')), U.sha256(files['src/p5.js']));
+    const st = ST.open(root); eq(Object.keys(st.state.files).length, 8); eq(st.state.stats.linesWritten, 24);
+  });
+  record('depgraph: chain + cycle + orphan detection', () => {
+    const root = tmp('cf-selftest-dg-');
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'a.js'), "import './b.js';\nexport const a = 1;\n");
+    fs.writeFileSync(path.join(root, 'src', 'b.js'), "import './c.js';\nexport const b = 2;\n");
+    fs.writeFileSync(path.join(root, 'src', 'c.js'), 'export const c = 3;\n');
+    fs.writeFileSync(path.join(root, 'src', 'x.js'), "import './y.js';\nexport const x = 1;\n");
+    fs.writeFileSync(path.join(root, 'src', 'y.js'), "import './x.js';\nexport const y = 2;\n");
+    fs.writeFileSync(path.join(root, 'src', 'lonely.js'), 'export const l = 0;\n');
+    const g = DG.buildGraph(root);
+    eq(g.stats.files, 6); eq(g.stats.edges, 4); eq(g.stats.cycles, 1); eq(g.cycles[0].length, 2);
+    const pos = Object.fromEntries(g.topoOrder.map((n, i) => [n, i]));
+    ok(pos['src/c.js'] < pos['src/b.js'] && pos['src/b.js'] < pos['src/a.js']);
+    ok(g.orphans.includes('src/lonely.js'));
+  });
+  record('codemetrics: totals + complexity + TODOs', () => {
+    const m = CM.analyzeText('export function f(x) {\n  if (x) {\n    return 1;\n  }\n  return 0; // TODO\n}\n', { path: 'f.js' });
+    eq(m.language, 'javascript'); eq(m.functions, 1); eq(m.code, 6); eq(m.comment, 0); eq(m.todos, 1); eq(m.decisions, 1);
+  });
+  record('semver: compare, bump, satisfies, maxSatisfying', () => {
+    eq(SV.compare('1.2.3', '1.10.0'), -1); eq(SV.bump('1.2.3', 'minor'), '1.3.0'); eq(SV.bump('1.2.3', 'major'), '2.0.0');
+    eq(SV.satisfies('1.5.0', '^1.2.0'), true); eq(SV.satisfies('2.0.0', '^1.2.0'), false); eq(SV.satisfies('1.2.9', '~1.2.3'), true);
+    eq(SV.maxSatisfying(['1.0.0', '1.4.0', '2.0.0'], '^1.0.0'), '1.4.0');
+  });
+
   /* ------------------------------------------------------------ registry */
   group('registry');
   record('all tools listed with cf_ prefix and object schemas', () => {
-    const tools = REG.listTools(); eq(tools.length, 24); ok(tools.every((t) => t.name.startsWith('cf_') && t.inputSchema.type === 'object'));
+    const tools = REG.listTools(); eq(tools.length, 28); ok(tools.every((t) => t.name.startsWith('cf_') && t.inputSchema.type === 'object'));
   });
   record('cf_info / cf_doctor / cf_blueprints', async () => {
-    const info = await REG.callTool('cf_info', {}); eq(info.name, 'codeforge'); eq(info.tools, 24);
+    const info = await REG.callTool('cf_info', {}); eq(info.name, 'codeforge'); eq(info.tools, 28);
     const doc = await REG.callTool('cf_doctor', { root: process.cwd() }); eq(doc.ok, true);
-    const bps = await REG.callTool('cf_blueprints', {}); eq(bps.count, 7);
+    const bps = await REG.callTool('cf_blueprints', {}); eq(bps.count, 13);
   });
   record('cf_plan → cf_tasks → cf_task_next → cf_task_update', async () => {
     const root = tmp();
@@ -390,7 +429,7 @@ async function main() {
     const init = await SERVER.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } });
     eq(init.result.serverInfo.name, 'codeforge'); eq(init.result.protocolVersion, '2025-06-18');
     const list = await SERVER.handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-    eq(list.result.tools.length, 24);
+    eq(list.result.tools.length, 28);
     eq(await SERVER.handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     const ping = await SERVER.handleMessage({ jsonrpc: '2.0', id: 3, method: 'ping' }); deep(ping.result, {});
     const badMethod = await SERVER.handleMessage({ jsonrpc: '2.0', id: 4, method: 'x/y' }); eq(badMethod.error.code, -32601);

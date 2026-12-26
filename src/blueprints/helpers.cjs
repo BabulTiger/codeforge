@@ -126,11 +126,18 @@ function readme({ name, description, scripts = [], structure = [], commands = []
 
 function dotenvExample(keys) { return (keys || []).map((k) => `${k}=`).join('\n') + '\n'; }
 
-/** Cross-file TODO / placeholder scanner (blueprints must produce zero). */
+/**
+ * Cross-file TODO / placeholder scanner (blueprints must produce zero).
+ * Flags TODO/FIXME/HACK/XXX (any case), the uppercase PLACEHOLDER marker, and "coming soon".
+ * Lowercase `placeholder` (e.g. the HTML/React input attribute) is legitimate and not flagged.
+ */
 function findPlaceholders(files) {
   const bad = [];
   for (const f of files) {
-    const m = String(f.content || '').match(/\b(TODO|FIXME|PLACEHOLDER|coming soon)\b/i);
+    const content = String(f.content || '');
+    let m = /\b(TODO|FIXME|HACK|XXX)\b/i.exec(content);
+    if (!m) m = /\bPLACEHOLDER\b/.exec(content);
+    if (!m) m = /\bcoming soon\b/i.exec(content);
     if (m) bad.push({ path: f.path, marker: m[0] });
   }
   return bad;

@@ -1,6 +1,6 @@
 # codeforge Architecture
 
-> v0.1.0 · zero dependencies · Node.js ≥ 20 · CommonJS · stdio MCP + CLI
+> v0.2.0 · zero dependencies · Node.js ≥ 20 · CommonJS · stdio MCP + CLI
 
 codeforge is a **code generation engine** that removes the 100–300 line ceiling agents hit when they write code. It turns a spec into a task graph, writes large files in verified ≤500-line chunks that survive dropped connections, generates complete stack projects from blueprints, schedules independent work in parallel with exclusive file ownership, and records hash-chained proofs for every verification pass.
 
@@ -17,7 +17,11 @@ src/
   verifier.cjs               syntax gates, parallel command runner, test parsers, hash-chained proofs
   scheduler.cjs              DAG-parallel job queue (locks, retries, timeouts, blocking), spawnPool
   metrics.cjs                throughput, projections, workspace snapshot metrics
-  registry.cjs               the 24 cf_* MCP tools (schemas + handlers)
+  parwriter.cjs              parallel multi-file writer: async worker pool, per-file chunk assembly, hash verify, atomic rename, batched ledger
+  depgraph.cjs               import/require graph (JS/TS, Python, Go): edges, external, Tarjan SCC cycles, topo order, orphans
+  codemetrics.cjs            LOC/code/comment/blank, functions, classes, decision-point complexity, TODOs (file + workspace)
+  semver.cjs                 SemVer 2.0 parse/compare/bump/satisfies/sort/maxSatisfying
+  registry.cjs               the 28 cf_* MCP tools (schemas + handlers)
   server.cjs                 zero-dependency JSON-RPC 2.0 MCP server over stdio (+ --selftest)
   blueprints/
     index.cjs                registry + generateBlueprint + writeBlueprint + pickBlueprint

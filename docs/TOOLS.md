@@ -8,10 +8,14 @@ Common conventions:
 - Tools return plain JSON objects; the MCP server wraps them as `content[0].text` (pretty JSON) and `structuredContent`.
 - Failures inside a tool become MCP `isError: true` results with the message; the server never crashes.
 
-## Quick index
+## Quick index (28 tools)
 
 | # | Tool | One-liner |
 | ---: | --- | --- |
+| 25 | `cf_write_parallel` | write many files at once in parallel (worker pool, chunk assembly, hash verify) |
+| 26 | `cf_depgraph` | module dependency graph: edges, cycles, topo order, orphans |
+| 27 | `cf_codemetrics` | LOC/functions/classes/complexity/TODOs per file + workspace totals |
+| 28 | `cf_semver` | semantic versioning: parse, compare, bump, satisfies, sort, maxSatisfying |
 | 1 | `cf_info` | server info: version, tool count, blueprints |
 | 2 | `cf_doctor` | workspace/environment checks |
 | 3 | `cf_plan` | spec → deterministic task DAG (+ save to state) |
@@ -167,6 +171,25 @@ Args: `root?`
 Returns: `{ jobCount, jobs[{id,title,deps,files,kind}] }` — saved tasks converted to scheduler jobs with completed deps already stripped.
 
 ---
+
+## 25. `cf_write_parallel`
+Args: `root?`, `files` (required: `{path: content}` map or `[{path, content}]`), `concurrency?` (default 8, max 64), `maxChunkLines?` (default 500, max 5000), `only?`, `noOverwrite?`, `taskId?`
+Behaviour: async worker pool; each file is split at safe boundaries, assembled in `.forge/tmp/<sid>.part` through a file handle, sha256 + line-count verified, atomically renamed, ledger updated in one batch at the end. A failing file is returned in `failed[]` without blocking others.
+Returns: `{ ok, total, count, skipped[], failed[], files[{path,hash,lines,bytes,chunks,ms}], lines, bytes, chunks, workers, maxChunkLines, ms, slowestFileMs, linesPerSec, filesPerSec }`.
+
+## 26. `cf_depgraph`
+Args: `root?`, `files?` (workspace-relative list; default all JS/TS/Python/Go files)
+Returns: `{ root, stats{files,edges,externalPackages,cycles,orphans,unresolved}, external[{name,uses}], cycles[[files…]], orphans[], unresolved[{from,spec,resolvedBase}], topoOrder[] (dependencies first), edges[{from,to}] }`.
+
+## 27. `cf_codemetrics`
+Args: `root?`, `files?`, `top?` (default 15), `includeFiles?`
+Returns: `{ totals{files,lines,code,comment,blank,functions,classes,decisions,todos,longLines}, averages{linesPerFile,codePerFile,functionsPerFile,commentRatio}, byLanguage, byDir, largest[], complex[], withTodos[], files? }`.
+Note: parsing is regex/line based (fast, language-agnostic); complexity is a decision-point proxy, good for dashboards and gates, not a compiler.
+
+## 28. `cf_semver`
+Args: `op` (required: `parse|compare|bump|satisfies|sort|maxSatisfying`), `version?`, `other?`, `versions?`, `range?`, `type?` (bump type), `preid?`
+Ranges: `^ ~ >= <= > < = * x` (space = AND, `||` = OR, `1.2.3 - 2.0.0` hyphen). Prereleases only satisfy ranges that mention a prerelease.
+Returns: op-specific `{ parsed, result, next, satisfies, sorted, descending, max }`.
 
 ## Error messages you may see (and what they mean)
 

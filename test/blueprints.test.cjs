@@ -30,10 +30,10 @@ function runNodeTest(dir) {
   return spawnSync(process.execPath, ['--test'], { cwd: dir, encoding: 'utf8', timeout: 60000, env });
 }
 
-test('blueprints: registry lists all seven generators with metadata', () => {
+test('blueprints: registry lists all thirteen generators with metadata', () => {
   const list = BP.listBlueprints();
-  assert.equal(BP.count(), 7);
-  assert.deepEqual(list.map((b) => b.id), ['node-express-rest', 'ts-library', 'python-fastapi', 'react-vite', 'cli-tool', 'go-service', 'static-html']);
+  assert.equal(BP.count(), 13);
+  assert.deepEqual(list.map((b) => b.id), ['node-express-rest', 'ts-library', 'python-fastapi', 'react-vite', 'cli-tool', 'go-service', 'static-html', 'vue-vite', 'nextjs-app', 'svelte-kit', 'django-rest', 'rust-cli', 'docker-ci']);
   for (const b of list) {
     assert.ok(b.name.length > 2);
     assert.ok(b.description.length > 10);
@@ -49,6 +49,12 @@ test('blueprints: every blueprint generates a complete, placeholder-free, determ
     'ts-library': ['package.json', 'src/index.ts', 'src/types.ts', 'test/utils.test.ts', 'tsconfig.json', 'README.md'],
     'python-fastapi': ['demo/main.py', 'demo/repository.py', 'requirements.txt', 'tests/test_item.py', 'README.md'],
     'react-vite': ['index.html', 'src/main.tsx', 'src/App.tsx', 'src/App.test.tsx', 'package.json', 'vite.config.ts'],
+    'vue-vite': ['package.json', 'index.html', 'src/main.ts', 'src/App.vue', 'src/components/Counter.vue', 'src/components/Field.vue', 'src/composables/useLocalStorage.ts', 'src/components/Counter.test.ts', 'README.md'],
+    'nextjs-app': ['package.json', 'tsconfig.json', 'next.config.mjs', 'app/layout.tsx', 'app/page.tsx', 'app/globals.css', 'app/api/tasks/route.ts', 'src/lib/types.ts', 'src/lib/store.ts', 'src/lib/model.ts', 'src/components/TaskList.tsx', 'src/components/Field.tsx', 'README.md'],
+    'svelte-kit': ['package.json', 'svelte.config.js', 'vite.config.ts', 'src/app.html', 'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/routes/+page.server.ts', 'src/routes/api/tasks/+server.ts', 'src/lib/store.ts', 'src/lib/components/Card.svelte', 'src/lib/components/TaskList.svelte', 'test/store.test.ts', 'README.md'],
+    'django-rest': ['manage.py', 'requirements.txt', 'pyproject.toml', 'api/models.py', 'api/serializers.py', 'api/views.py', 'api/urls.py', 'api/admin.py', 'tests/test_api.py', 'README.md'],
+    'rust-cli': ['Cargo.toml', 'src/main.rs', 'src/lib.rs', 'src/args.rs', 'src/output.rs', 'src/cli.rs', 'src/commands/mod.rs', 'src/commands/hello.rs', 'src/commands/count.rs', 'tests/cli_integration.rs', 'README.md'],
+    'docker-ci': ['Dockerfile', '.dockerignore', 'docker-compose.yml', 'nginx/nginx.conf', 'package.json', 'src/server.js', 'test/server.test.js', '.github/workflows/ci.yml', '.github/workflows/docker.yml', 'Makefile', 'scripts/deploy.sh', 'deploy/k8s/deployment.yaml', 'deploy/k8s/service.yaml', 'deploy/k8s/configmap.yaml', 'README.md'],
     'cli-tool': ['bin/demo.js', 'src/cli.js', 'src/args.js', 'test/args.test.js', 'README.md'],
     'go-service': ['go.mod', 'cmd/server/main.go', 'internal/api/router.go', 'internal/store/item_test.go', 'Dockerfile'],
     'static-html': ['index.html', 'about.html', 'contact.html', 'styles.css', 'theme.js', 'README.md'],
@@ -77,13 +83,16 @@ test('blueprints: pickBlueprint maps stack ids and falls back to text detection'
   assert.equal(BP.pickBlueprint('express-api'), 'node-express-rest');
   assert.equal(BP.pickBlueprint('fastapi'), 'python-fastapi');
   assert.equal(BP.pickBlueprint('flask'), 'python-fastapi');
-  assert.equal(BP.pickBlueprint('vue-vite'), 'react-vite');
-  assert.equal(BP.pickBlueprint('nextjs'), 'react-vite');
-  assert.equal(BP.pickBlueprint('sveltekit'), 'react-vite');
-  assert.equal(BP.pickBlueprint('django'), 'python-fastapi');
+  assert.equal(BP.pickBlueprint('vue-vite'), 'vue-vite');
+  assert.equal(BP.pickBlueprint('nextjs'), 'nextjs-app');
+  assert.equal(BP.pickBlueprint('sveltekit'), 'svelte-kit');
+  assert.equal(BP.pickBlueprint('django'), 'django-rest');
+  assert.equal(BP.pickBlueprint('rust-cli'), 'rust-cli');
+  assert.equal(BP.pickBlueprint(undefined, 'set up docker compose with kubernetes manifests'), 'docker-ci');
+  assert.equal(BP.pickBlueprint('django'), 'django-rest');
   assert.equal(BP.pickBlueprint('html-static'), 'static-html');
   assert.equal(BP.pickBlueprint('go-service'), 'go-service');
-  assert.equal(BP.pickBlueprint('rust-cli'), 'cli-tool');
+  assert.equal(BP.pickBlueprint('rust-cli'), 'rust-cli');
   assert.equal(BP.pickBlueprint('ts-library'), 'ts-library');
   assert.equal(BP.pickBlueprint('cli-tool'), 'cli-tool');
   assert.equal(BP.pickBlueprint(undefined, 'please build a command line tool for notes'), 'cli-tool');

@@ -72,6 +72,10 @@ async function toolSweep() {
     await call('cf_schedule', { root, concurrency: 4 });
     await call('cf_metrics', { root });
     await call('cf_jobs_plan', { root });
+    await call('cf_write_parallel', { root, files: { 'src/par1.js': 'export const p1 = 1;\n', 'src/par2.js': 'export function p2() { return 2; }\n' }, concurrency: 4 });
+    await call('cf_depgraph', { root });
+    await call('cf_codemetrics', { root });
+    await call('cf_semver', { op: 'bump', version: '1.2.3', type: 'minor' });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

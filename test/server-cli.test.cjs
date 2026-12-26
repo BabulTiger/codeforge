@@ -62,7 +62,7 @@ test('mcp server: full JSON-RPC session over stdio (initialize → tools/list �
 
   const tools = await srv.request(3, 'tools/list');
   const names = tools.result.tools.map((x) => x.name);
-  assert.equal(names.length, 24);
+  assert.equal(names.length, 28);
   assert.ok(names.every((n) => n.startsWith('cf_')));
   for (const want of ['cf_plan', 'cf_write', 'cf_write_begin', 'cf_write_chunk', 'cf_blueprint', 'cf_verify', 'cf_schedule', 'cf_resume', 'cf_split', 'cf_syntax', 'cf_proofs', 'cf_metrics']) assert.ok(names.includes(want), `missing tool ${want}`);
   for (const tool of tools.result.tools) assert.equal(tool.inputSchema.type, 'object');
@@ -70,9 +70,9 @@ test('mcp server: full JSON-RPC session over stdio (initialize → tools/list �
   const info = await srv.request(4, 'tools/call', { name: 'cf_info', arguments: {} });
   const infoData = JSON.parse(info.result.content[0].text);
   assert.equal(infoData.name, 'codeforge');
-  assert.equal(infoData.version, '0.1.0');
+  assert.equal(infoData.version, '0.2.0');
   assert.equal(infoData.tools, names.length);
-  assert.equal(infoData.blueprints.length, 7);
+  assert.equal(infoData.blueprints.length, 13);
   assert.equal(info.result.isError, false);
 
   const plan = await srv.request(5, 'tools/call', { name: 'cf_plan', arguments: { root: dir, text: 'name: mcp-demo\nstack: express rest api\n- entity: Task: title:string, done:boolean' } });
@@ -149,7 +149,7 @@ test('cli: tools, call, blueprints, blueprints --write and plan', (t) => {
   const tools = cli(['tools']);
   assert.equal(tools.status, 0, tools.stderr);
   assert.match(tools.stdout, /cf_plan/);
-  assert.match(tools.stdout, /24 tools/);
+  assert.match(tools.stdout, /28 tools/);
 
   const call = cli(['call', 'cf_info']);
   assert.equal(call.status, 0, call.stderr);
@@ -157,7 +157,7 @@ test('cli: tools, call, blueprints, blueprints --write and plan', (t) => {
 
   const list = cli(['blueprints']);
   assert.equal(list.status, 0, list.stderr);
-  assert.equal(list.stdout.trim().split('\n').length, 7);
+  assert.equal(list.stdout.trim().split('\n').length, 13);
 
   const gen = cli(['blueprint', 'cli-tool', '--name', 'mytool']);
   assert.equal(gen.status, 0, gen.stderr);
@@ -250,7 +250,44 @@ test('cli: write, split, verify, state, resume, metrics, schedule, doctor, selft
 
   const help = cli(['--help']);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /codeforge v0\.1\.0/);
+  assert.match(help.stdout, /codeforge v0\.2\.0/);
   const version = cli(['--version']);
-  assert.equal(version.stdout.trim(), '0.1.0');
+  assert.equal(version.stdout.trim(), '0.2.0');
+});
+
+test('cli: parallel write, depgraph, codemetrics and semver commands', (t) => {
+  const dir = tmp(t);
+  const manifest = path.join(dir, 'manifest.json');
+  fs.writeFileSync(manifest, JSON.stringify({
+    'src/a.js': "import { b } from './b.js';\nexport function a() { return b + 1; }\n",
+    'src/b.js': 'export const b = 1;\n',
+    'src/c.js': 'export function c(x) {\n  if (x) {\n    return 1;\n  }\n  return 2;\n}\n',
+  }));
+  const par = cli(['parallel', manifest, '--concurrency', '2', '--max', '500', '--root', dir]);
+  assert.equal(par.status, 0, par.stderr + par.stdout);
+  assert.match(par.stdout, /parallel write: 3\/3 files · \d+ lines · \d+ chunks · 2 workers/);
+  assert.ok(fs.existsSync(path.join(dir, 'src', 'a.js')));
+
+  const dg = cli(['depgraph', '--root', dir, '--json']);
+  assert.equal(dg.status, 0, dg.stderr);
+  const g = JSON.parse(dg.stdout);
+  assert.equal(g.stats.files, 3);
+  assert.equal(g.stats.edges, 1);
+  const dgText = cli(['depgraph', '--root', dir]);
+  assert.match(dgText.stdout, /depgraph: 3 files · 1 edges/);
+
+  const cm = cli(['codemetrics', '--root', dir, '--json']);
+  assert.equal(cm.status, 0, cm.stderr);
+  const m = JSON.parse(cm.stdout);
+  assert.equal(m.totals.files, 3);
+  assert.equal(m.totals.functions, 2);
+  assert.equal(m.totals.lines, 9);
+  const cmText = cli(['codemetrics', '--root', dir]);
+  assert.match(cmText.stdout, /codemetrics: 3 files · 9 lines/);
+
+  assert.equal(cli(['semver', 'bump', '1.2.3', 'minor']).stdout.trim(), '1.3.0');
+  assert.equal(cli(['semver', 'compare', '1.2.3', '1.10.0']).stdout.trim(), '-1');
+  assert.equal(cli(['semver', 'satisfies', '1.4.2', '^1.2.0']).stdout.trim(), 'true');
+  assert.equal(cli(['semver', 'satisfies', '2.0.0', '^1.2.0']).status, 1);
+  assert.equal(JSON.parse(cli(['semver', 'parse', '1.2.3']).stdout).parsed.minor, 2);
 });

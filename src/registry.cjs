@@ -13,9 +13,13 @@ const PL = require('./planner.cjs');
 const VF = require('./verifier.cjs');
 const SC = require('./scheduler.cjs');
 const MT = require('./metrics.cjs');
+const PW = require('./parwriter.cjs');
+const DG = require('./depgraph.cjs');
+const CM = require('./codemetrics.cjs');
+const SV = require('./semver.cjs');
 const BP = require('./blueprints/index.cjs');
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const TOOLS = [];
 function tool(name, description, inputSchema, handler) { TOOLS.push({ name, description, inputSchema, handler }); }
 const S = (props = {}, required = [], extra = {}) => ({ type: 'object', properties: props, required, additionalProperties: false, ...extra });
@@ -126,7 +130,7 @@ tool('cf_write', 'Write a file safely. Single write when content fits ≤maxLine
     return { ...r, resume: r.done ? null : WR.resumeInfo(root, a.session, { state }) };
   }
   if (!a.path) throw new Error('cf_write requires path (or session to continue)');
-  const maxChunkLines = U.clampInt(a.maxLines, 50, 5000, state.state.config.maxChunkLines || 500);
+  const maxChunkLines = U.clampInt(a.maxLines, 50, 10000, state.state.config.maxChunkLines || 500);
   const split = SP.splitIntoChunks(a.content, { file: a.path, maxLines: maxChunkLines });
   if (split.chunkCount === 1 && !a.expectedLines) {
     const r = WR.writeFile(root, a.path, a.content, { state, taskId: a.taskId, expectedHash: a.expectedHash, dryRun: !!a.dryRun, force: !!a.force });
@@ -139,7 +143,7 @@ tool('cf_write', 'Write a file safely. Single write when content fits ≤maxLine
 
 tool('cf_write_begin', 'Start a resumable chunked write session for a large file. Returns sessionId; then call cf_write_chunk for each chunk and finalize with last=true.', S({ root: str('Workspace directory.'), path: str('Relative file path.'), expectedLines: num('Total expected lines.'), expectedHash: str('Expected sha256 of full content.'), maxChunkLines: num('Chunk limit (default 500).'), taskId: str('Task id.') }, ['path']), (a) => {
   const root = rootOf(a); const state = openState(a);
-  return WR.beginWrite(root, a.path, { state, expectedLines: a.expectedLines, expectedHash: a.expectedHash, maxChunkLines: a.maxChunkLines || state.state.config.maxChunkLines, taskId: a.taskId });
+  return WR.beginWrite(root, a.path, { state, expectedLines: a.expectedLines, expectedHash: a.expectedHash, maxChunkLines: U.clampInt(a.maxChunkLines, 50, 10000, state.state.config.maxChunkLines || 500), taskId: a.taskId });
 });
 
 tool('cf_write_chunk', 'Append one chunk to an open chunked write session. Set last=true (or reach expectedLines) to verify and atomically finalize the file.', S({ root: str('Workspace directory.'), session: str('Session id from cf_write_begin.'), content: str('Chunk content.'), index: num('Chunk index (must equal nextIndex).'), last: bool('Final chunk.'), allowOversize: bool('Allow chunk larger than session limit.') }, ['session', 'content']), (a) => {
@@ -228,6 +232,52 @@ tool('cf_jobs_plan', 'Convert the saved task list into DAG jobs for the schedule
   const alreadyDone = new Set(tasks.filter((t) => t.status === 'done').map((t) => t.id));
   const jobs = SC.jobsFromPlan({ tasks }).filter((j) => !alreadyDone.has(j.id)).map((j) => ({ id: j.id, title: j.title, deps: j.deps.filter((d) => !alreadyDone.has(d)), files: j.files, kind: j.kind }));
   return { jobCount: jobs.length, jobs };
+});
+
+/* ------------------------------------------------------------------ parallel write + analyzers */
+tool('cf_write_parallel', 'Write many files at once in parallel: async worker pool, per-file safe chunk assembly (≤ maxChunkLines, up to 5000), sha256 + line verification, atomic rename, one batched state save. Use for 3,000+ line files or hundreds of files in one call.', S({
+  root: str('Workspace directory.'),
+  files: anyObj('Map {path: content} or array [{path, content}].'),
+  concurrency: num('Workers (default 8, max 64).'),
+  maxChunkLines: num('Chunk size per file (default 500, max 5000).'),
+  only: { type: 'array', items: { type: 'string' }, description: 'Only write paths containing one of these substrings.' },
+  noOverwrite: bool('Skip existing files.'),
+  taskId: str('Task id stored in the ledger.'),
+}, ['files']), async (a) => {
+  const root = rootOf(a); const state = openState(a);
+  return PW.writeFilesParallel(root, a.files, { state, concurrency: a.concurrency || 8, maxChunkLines: a.maxChunkLines || state.state.config.maxChunkLines || 500, only: a.only, noOverwrite: !!a.noOverwrite, taskId: a.taskId });
+});
+
+tool('cf_depgraph', 'Module dependency graph of a workspace (JS/TS import+require, Python import, Go imports): edges, external packages, cycles, topological order (deps first), orphans, unresolved imports.', S({ root: str('Workspace directory.'), files: { type: 'array', items: { type: 'string' }, description: 'Optional explicit file list (workspace-relative).' } }), (a) => {
+  const root = rootOf(a);
+  const g = DG.buildGraph(root, { files: a.files ? a.files.map((f) => path.resolve(root, f)) : undefined });
+  return { root: g.root, stats: g.stats, external: g.external, cycles: g.cycles, orphans: g.orphans, unresolved: g.unresolved, topoOrder: g.topoOrder, edges: g.edges };
+});
+
+tool('cf_codemetrics', 'Code quality metrics for files or the whole workspace: lines/code/comment/blank, functions, classes, decision points + per-function cyclomatic estimate, TODOs, long lines, by-language and by-directory totals.', S({ root: str('Workspace directory.'), files: { type: 'array', items: { type: 'string' }, description: 'Optional file list instead of the whole workspace.' }, top: num('Top N lists (default 15).'), includeFiles: bool('Include per-file metrics array.') }), (a) => {
+  const root = rootOf(a);
+  const out = CM.analyzeWorkspace(root, { files: a.files ? a.files.map((f) => path.resolve(root, f)) : undefined, top: a.top || 15, includeFiles: !!a.includeFiles });
+  return out;
+});
+
+tool('cf_semver', 'Semantic versioning 2.0: parse, compare, bump (major|minor|patch|premajor|preminor|prepatch|prerelease), satisfies(version, range), sort, maxSatisfying. Ranges: ^ ~ >= <= > < = x * (space = AND, || = OR, hyphen).', S({
+  op: str('parse|compare|bump|satisfies|sort|maxSatisfying', { enum: ['parse', 'compare', 'bump', 'satisfies', 'sort', 'maxSatisfying'] }),
+  version: str('Version (or first version for compare).'),
+  other: str('Second version for compare.'),
+  versions: { type: 'array', items: { type: 'string' }, description: 'Version list for sort/maxSatisfying.' },
+  range: str('Range for satisfies/maxSatisfying.'),
+  type: str('Bump type.', { enum: ['major', 'minor', 'patch', 'premajor', 'preminor', 'prepatch', 'prerelease'] }),
+  preid: str('Prerelease identifier (default beta).'),
+}, ['op']), (a) => {
+  switch (a.op) {
+    case 'parse': return { version: a.version, parsed: SV.parse(a.version), valid: SV.valid(a.version) };
+    case 'compare': return { a: a.version, b: a.other, result: SV.compare(a.version, a.other) };
+    case 'bump': return { version: a.version, type: a.type || 'patch', next: SV.bump(a.version, a.type || 'patch', a.preid) };
+    case 'satisfies': return { version: a.version, range: a.range, satisfies: SV.satisfies(a.version, a.range) };
+    case 'sort': return { sorted: SV.sortVersions(a.versions || []), descending: SV.sortVersions(a.versions || [], true) };
+    case 'maxSatisfying': return { range: a.range, max: SV.maxSatisfying(a.versions || [], a.range) };
+    default: throw new Error(`unknown semver op: ${a.op}`);
+  }
 });
 
 /* ------------------------------------------------------------------ public API */

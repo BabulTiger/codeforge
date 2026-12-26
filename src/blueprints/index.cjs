@@ -13,8 +13,8 @@ const REG = new Map();
 const STACK_TO_BLUEPRINT = {
   'express-api': 'node-express-rest', 'cli-tool': 'cli-tool', 'ts-library': 'ts-library',
   'fastapi': 'python-fastapi', 'flask': 'python-fastapi',
-  'react-vite': 'react-vite', 'vue-vite': 'react-vite', 'sveltekit': 'react-vite', 'nextjs': 'react-vite', 'html-static': 'static-html',
-  'go-service': 'go-service', 'rust-cli': 'cli-tool', 'django': 'python-fastapi',
+  'react-vite': 'react-vite', 'vue-vite': 'vue-vite', 'sveltekit': 'svelte-kit', 'nextjs': 'nextjs-app', 'html-static': 'static-html',
+  'go-service': 'go-service', 'rust-cli': 'rust-cli', 'django': 'django-rest',
 };
 
 function register(bp) {
@@ -23,7 +23,7 @@ function register(bp) {
   return bp;
 }
 
-for (const file of ['./express-rest.cjs', './ts-lib.cjs', './python-fastapi.cjs', './react-vite.cjs', './cli-tool.cjs', './go-service.cjs', './static-html.cjs']) {
+for (const file of ['./express-rest.cjs', './ts-lib.cjs', './python-fastapi.cjs', './react-vite.cjs', './cli-tool.cjs', './go-service.cjs', './static-html.cjs', './vue-vite.cjs', './nextjs-app.cjs', './svelte-kit.cjs', './django-rest.cjs', './rust-cli.cjs', './docker-ci.cjs']) {
   try { register(require(file)); } catch (e) { if (!/Cannot find module/.test(e.message)) throw e; }
 }
 

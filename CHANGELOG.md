@@ -2,6 +2,30 @@
 
 All notable changes to codeforge are documented here. Format follows Keep a Changelog; versions use SemVer.
 
+## [0.2.0] — 2026-12-26
+
+Scaling release: parallel multi-file writer, six new blueprints, three analysis engines, four new tools (28 total).
+
+### Added
+- `src/parwriter.cjs` — `writeFilesParallel(root, files, {concurrency, maxChunkLines, only, noOverwrite})`: async worker pool; per-file safe chunk assembly in `.forge/tmp/<sid>.part` via file handle; sha256 + line-count verification; atomic rename with transient-error retries; one batched ledger/state save. 100,000 lines across 200 files with 8 workers: **805 ms (124,224 lines/s)**; one 3,000-line file in a single chunk: 17 ms.
+- `src/depgraph.cjs` — dependency graph across JS/TS (`import`, `require`, `export … from`), Python (`import`, `from … import`, relative), Go (`import` blocks): external packages, Tarjan SCC cycles, topological order (dependencies first), orphans, unresolved imports.
+- `src/codemetrics.cjs` — LOC/code/comment/blank, functions/classes (per language), decision-point complexity proxy + per-function estimates, TODOs, long lines; single file, analyzeText, workspace aggregates (by language/dir, largest, most complex).
+- `src/semver.cjs` — SemVer 2.0 parse/valid/compare/bump (all types incl. prerelease)/satisfies (^ ~ >= <= > < = wildcards, AND/OR, hyphen, prerelease rules)/sortVersions/maxSatisfying.
+- New MCP tools: `cf_write_parallel`, `cf_depgraph`, `cf_codemetrics`, `cf_semver` (24 → 28). New CLI commands: `parallel <manifest.json>`, `depgraph`, `codemetrics`, `semver`.
+- Six new blueprints: `vue-vite` (15 files, 487 lines), `nextjs-app` (15 files, 524 lines), `svelte-kit` (18 files, 414 lines), `django-rest` (21 files, 296 lines, python compileall clean), `rust-cli` (12 files, 472 lines, std-only), `docker-ci` (16 files, 595 lines; generated server tests 3/3 pass). 13 blueprints / 179 generated files / 4,601 generated lines in the sweep.
+- `bench/bench-parallel.cjs` — real 100k-line parallel write benchmark.
+- `test/parallel-engines.test.cjs` — 14 tests for the new engines + tools (suite: 81 tests).
+
+### Changed
+- `cf_write` / `cf_write_begin` chunk limit raised to 10,000 lines per chunk (was 5,000) — a 3,000+ line file can be written in one call.
+- `splitter.splitIntoChunks` no longer emits a trailing empty chunk for content that ends with a newline (an exact maxLines multiple now stays in one chunk).
+- `helpers.findPlaceholders` no longer flags the lowercase `placeholder` attribute (HTML/React) — still flags TODO/FIXME/HACK/XXX, uppercase PLACEHOLDER, "coming soon".
+- `docs/TOOLS.md`, `docs/ARCHITECTURE.md`, README updated; selftest 58 → 62 assertions; version 0.1.0 → 0.2.0.
+
+### Fixed
+- `depgraph.extractGoImports` preserves source order (line scanner instead of two regex passes); `resolvePython` handles absolute `from pkg.mod import x` and no longer crashes on non-relative specs.
+- `codemetrics` JavaScript function counting no longer subtracts control-flow keywords from method matches.
+
 ## [0.1.0] — 2026-12-26
 
 First working release: the complete engine, 24 MCP tools, CLI, 7 blueprints, 66 tests, selftest, benchmarks, research corpus report.

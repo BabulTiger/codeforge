@@ -86,10 +86,14 @@ Add it to your MCP client config:
 
 Tools are prefixed `cf_*` and take an optional `root` (workspace directory; state is kept in `<root>/.forge/`). The server answers `initialize`, `ping`, `tools/list`, `tools/call` (plus empty `resources/list` and `prompts/list`). Tool errors come back as `isError: true` results, never as a crash. `node src/server.cjs --selftest` runs 11 protocol checks.
 
-## The 24 tools
+## The 28 tools
 
 | Tool | What it does |
 | --- | --- |
+| `cf_write_parallel` | **write many files at once in parallel** — async worker pool, per-file chunk assembly (≤ maxChunkLines, up to 5000), sha256 + line verify, atomic rename, one batched state save |
+| `cf_depgraph` | module dependency graph (JS/TS, Python, Go): edges, external packages, cycles, topological order, orphans, unresolved |
+| `cf_codemetrics` | code quality metrics: lines/code/comment/blank, functions, classes, complexity (decision points + per-function), TODOs, long lines |
+| `cf_semver` | semantic versioning 2.0: parse, compare, bump, satisfies(range), sort, maxSatisfying |
 | `cf_info` | server info (version, tool count, blueprints) |
 | `cf_doctor` | environment / workspace checks |
 | `cf_plan` | spec (text or object) → deterministic task DAG, saved to state |
@@ -150,6 +154,12 @@ Details + guarantees checklist: [`docs/CHUNK-WRITE.md`](docs/CHUNK-WRITE.md).
 | `cli-tool` | Zero-dep ESM CLI | 11 files: arg parser, command registry, colored output, node:test suite | `node --test` (6 tests pass) |
 | `go-service` | Go 1.23 std-lib HTTP | 8 files: cmd/server, router, mutex store, store test, Dockerfile | `go test ./...` |
 | `static-html` | Static site | 7 files: index/about/contact, shared CSS tokens + dark mode, theme.js | — |
+| `vue-vite` | Vue 3 + Vite + TS | 15 files: script-setup Field/Counter, useLocalStorage composable, App, vitest tests (487 lines) | `vitest run` |
+| `nextjs-app` | Next.js 15 App Router + React 19 | 15 files: layout/page, route handlers `/api/<table>`, typed store + model, client list + Field, CSS tokens (524 lines) | `next build` |
+| `svelte-kit` | SvelteKit 2 + Svelte 5 | 18 files: `+layout`, `+page.server.ts` load + form action, API `+server.ts`, store, components, vitest (414 lines) | `vitest run` |
+| `django-rest` | Django 5 + DRF | 21 files: settings/urls/wsgi/asgi, entity model, serializer, viewset router, admin, pytest-django tests (296 lines; all compile) | `pytest` |
+| `rust-cli` | Rust 2021 (std only) | 12 files: Cargo.toml, args/output/cli/commands modules, unit tests in every module, integration tests (472 lines) | `cargo test` |
+| `docker-ci` | Docker + CI/CD stack | 16 files: multi-stage Dockerfile, docker-compose (app+postgres+redis+nginx), GH Actions CI + GHCR publish, Makefile, deploy script, k8s manifests (595 lines) | generated `node --test` 3/3 pass |
 
 Entity specs flow through:
 
@@ -215,13 +225,14 @@ Top terms by article coverage: HTTP (80%), HTML (72.4%), programming language (3
 
 | Gate | Command | Result (this repo) |
 | --- | --- | --- |
-| Engine assertions | `node scripts/selftest.cjs` | **58/58 PASS** |
-| Unit/integration tests | `node scripts/run-tests.cjs` (`npm test`) | **66 tests / 66 pass / 0 fail** in 6 files |
+| Engine assertions | `node scripts/selftest.cjs` | **62/62 PASS** |
+| Unit/integration tests | `node scripts/run-tests.cjs` (`npm test`) | **81 tests / 81 pass / 0 fail** in 7 files |
 | MCP protocol | `node src/server.cjs --selftest` | **11/11 PASS** |
-| Full verification | `node scripts/verify-all.cjs` | **6/6 PASS** — selftest, test suite, protocol, blueprint sweep (7 blueprints · 82 files · 1,881 lines · 0 placeholders), 24/24 tool sweep, line gate |
+| Full verification | `node scripts/verify-all.cjs` | **6/6 PASS** — selftest, test suite, protocol, blueprint sweep (13 blueprints · 179 files · 4,601 lines · 0 placeholders), 28/28 tool sweep, line gate |
 | Bench | `node bench/bench.cjs` | measured table above |
+| Parallel bench | `node bench/bench-parallel.cjs` | 100,000 lines / 200 files / 8 workers → **805 ms (124,224 lines/s)**; 3,000-line file 17 ms |
 
-Test files: `util-splitter` (12), `state-writer` (13), `planner-verifier` (15), `scheduler-metrics` (14), `blueprints` (8 — includes writing a generated express project and running its own `node --test`, writing cli-tool and executing the generated CLI, `node --check` on every generated JS file), `server-cli` (4 — real MCP session over stdio with `initialize`, `tools/list`, `tools/call`, parse errors, chunked session over protocol, plus every CLI command).
+Test files: `util-splitter` (12), `state-writer` (13), `planner-verifier` (15), `scheduler-metrics` (14), `blueprints` (8 — includes writing a generated express project and running its own `node --test`, writing cli-tool and executing the generated CLI, `node --check` on every generated JS file), `parallel-engines` (14 — parallel writer incl. 3,000-line chunked assembly, dependency graph fixtures, code metrics, semver ranges), `server-cli` (5 — real MCP session over stdio with `initialize`, `tools/list`, `tools/call`, parse errors, chunked session over protocol, plus every CLI command incl. parallel/depgraph/codemetrics/semver).
 
 CI (`.github/workflows/ci.yml`): Ubuntu + Windows × Node 20, 22, 24 → selftest, tests, protocol selftest, verify-all, bench.
 
@@ -240,14 +251,27 @@ research/        build-urls.cjs · wiki-bulk-fetch.cjs · make-stats.cjs · REPO
 
 ## Roadmap & honest status
 
-**v0.1.0 is a working, verified engine** — 24 MCP tools, 7 blueprints, 66 tests, 58 selftest assertions, 6/6 verify-all gates, measured benchmarks, research corpus report.
+**v0.2.0 is a working, verified engine** — 28 MCP tools, 13 blueprints (179 generated files, 4,601 generated lines), 81 tests, 62 selftest assertions, 6/6 verify-all gates, measured benchmarks (incl. 100,000 lines written in parallel in 805 ms), research corpus report, **9,971 lines (8,495 code) in 44 files** (measured by `node scripts/linecount.cjs`).
+
+### Parallel engine (v0.2.0) — the "3,000+ lines per file, many files at once" answer
+
+`cf_write_parallel` writes a map of `{path: content}` through an async worker pool:
+
+| Bench (real disk writes, sha256 + line verify, atomic rename) | Result |
+| --- | ---: |
+| 100,000 lines · 200 files × 500 lines · **8 workers** | **805 ms → 124,224 lines/s** |
+| 100,000 lines · same files · 1 worker (sequential) | 1,388 ms → 72,022 lines/s (→ 1.72× parallel speedup; disk-bound) |
+| one **3,000-line file** in a single chunk (`maxChunkLines: 3000`) | 17 ms |
+| one 10,000-line file split into 2,500-line chunks | 20 ms, chunk-verified |
+
+Chunk size limit raised to **10,000 lines** for `cf_write` / `cf_write_begin`; a file of 3,000+ lines can go in one write, or be split into verified chunks. Add `cf_depgraph` (cycles/orphans/topo), `cf_codemetrics` (LOC, functions, complexity, TODOs) and `cf_semver` to the toolbelt.
 
 Not done yet (planned next phases):
 
-- more blueprints beyond the 7 (Next.js app, Vue/Vite, SvelteKit, Django, Rust CLI, Docker/CI/SQL/OpenAPI generators);
-- more languages in the splitter tests and more registry tools (e.g. refactor/rename helpers, dependency graph export);
-- growing the codebase toward larger line counts with real features and tests (line count is reported by `node scripts/linecount.cjs`, never padded);
-- a parallel multi-agent demo that drives the scheduler against a live LLM to show end-to-end wall time.
+- more blueprints beyond the 13 (OpenAPI spec generator, SQL migrations generator, Flask/GraphQL/worker-service variants, Flutter/SwiftUI);
+- more generator tooling (refactor/rename engine, test generator from exports, changelog generator), and splitter tests for more languages;
+- growing the codebase toward the 100,000-line target with real features and tests (line count is reported by `node scripts/linecount.cjs`, never padded);
+- a parallel multi-agent demo that drives the scheduler + `cf_write_parallel` against a live LLM to show end-to-end wall time.
 
 ## License
 

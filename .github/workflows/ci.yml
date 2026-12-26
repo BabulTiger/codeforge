@@ -39,3 +39,6 @@ jobs:
 
       - name: Bench
         run: node bench/bench.cjs
+
+      - name: Parallel bench (100k lines)
+        run: node bench/bench-parallel.cjs

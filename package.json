@@ -1,6 +1,6 @@
 {
   "name": "codeforge-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "codeforge — hyper-parallel code generation engine (MCP server + CLI): spec-to-plan, skeleton-first blueprints, code-aware 500-line chunked writes with journal/resume, parallel worker scheduler with locks and self-heal, verification gates and proof — built to break the 100–300 line agent write limit.",
   "license": "MIT",
   "author": "babultiger",
@@ -23,6 +23,7 @@
     "selftest": "node scripts/selftest.cjs",
     "test": "node scripts/run-tests.cjs",
     "bench": "node bench/bench.cjs",
+    "bench:parallel": "node bench/bench-parallel.cjs",
     "verify": "node scripts/verify-all.cjs",
     "loc": "node scripts/linecount.cjs"
   },

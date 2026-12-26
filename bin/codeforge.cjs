@@ -33,6 +33,10 @@ Usage:
   codeforge blueprint <id> [--name name] [--entities "Task: title:string, done:boolean"] [--write dir] [--json]
   codeforge split <file> [--max 500] [--json]       Show safe chunk boundaries
   codeforge write <file> [--from src] [--content "…"] [--max 500]
+  codeforge parallel <files.json> [--concurrency 8] [--max 500]  Write many files in parallel (map path→content)
+  codeforge depgraph [--json]                       Module dependency graph (cycles, orphans, topo order)
+  codeforge codemetrics [--json] [--top N]          LOC / functions / complexity / TODOs per file + totals
+  codeforge semver parse|compare|bump|satisfies <version> [other]
   codeforge verify [cmd...]                         Syntax + commands → proof record
   codeforge state | resume | metrics [--lines N] | schedule [--concurrency N]
 `;
@@ -97,6 +101,36 @@ async function main() {
     }
     case 'split': { const file = pos[0]; if (!file) throw new Error('usage: codeforge split <file> [--max 500] [--json]'); const content = fs.readFileSync(path.resolve(file), 'utf8'); const split = SP.splitIntoChunks(content, { file, maxLines: Number(flags.max) || 500 }); if (flags.json) { print(split); return 0; } console.log(`${split.language} · ${split.totalLines} lines → ${split.chunkCount} chunks (≤${split.maxLines}) · verified=${split.verified}`); for (const c of split.chunks) console.log(`  #${c.index} lines ${c.startLine}-${c.endLine} (${c.lines}) ${c.reason}`); return split.verified ? 0 : 1; }
     case 'write': { const file = pos[0]; if (!file) throw new Error('usage: codeforge write <file> [--from src] [--content "…"]'); const content = flags.from ? fs.readFileSync(path.resolve(String(flags.from)), 'utf8') : String(flags.content || ''); const r = await REG.callTool('cf_write', { root, path: file, content, maxLines: Number(flags.max) || 500 }); console.log(r.ok ? `wrote ${r.path} · ${r.lines} lines${r.chunked ? ' · ' + r.chunks + ' chunks' : ''}` : `FAILED: ${r.error}`); return r.ok ? 0 : 1; }
+    case 'parallel': {
+      const manifest = pos[0]; if (!manifest) throw new Error('usage: codeforge parallel <files.json> [--concurrency 8] [--max 500] [--root dir]');
+      const files = JSON.parse(fs.readFileSync(path.resolve(manifest), 'utf8'));
+      const r = await REG.callTool('cf_write_parallel', { root, files, concurrency: Number(flags.concurrency) || 8, maxChunkLines: Number(flags.max) || 500 });
+      console.log(`parallel write: ${r.count}/${r.total} files · ${r.lines} lines · ${r.chunks} chunks · ${r.workers} workers · ${r.ms} ms · ${r.linesPerSec} lines/s${r.failed.length ? ' · FAILED: ' + r.failed.map((f) => f.path).join(', ') : ''}`);
+      return r.ok ? 0 : 1;
+    }
+    case 'depgraph': {
+      const g = await REG.callTool('cf_depgraph', { root });
+      if (flags.json) { print(g); return 0; }
+      console.log(`depgraph: ${g.stats.files} files · ${g.stats.edges} edges · ${g.stats.externalPackages} external · ${g.stats.cycles} cycles · ${g.stats.orphans} orphans · ${g.stats.unresolved} unresolved`);
+      if (g.cycles.length) console.log('cycles:', g.cycles.map((c) => c.join(' -> ')).join(' | '));
+      if (g.external.length) console.log('top external:', g.external.slice(0, 8).map((e) => `${e.name}(${e.uses})`).join(', '));
+      return 0;
+    }
+    case 'codemetrics': {
+      const m = await REG.callTool('cf_codemetrics', { root, top: Number(flags.top) || 10 });
+      if (flags.json) { print(m); return 0; }
+      console.log(`codemetrics: ${m.totals.files} files · ${m.totals.lines} lines (${m.totals.code} code, ${m.totals.comment} comment, ${m.totals.blank} blank) · ${m.totals.functions} functions · ${m.totals.classes} classes · ${m.totals.decisions} decisions · ${m.totals.todos} todos · comment ratio ${m.averages.commentRatio}`);
+      for (const [lang, v] of Object.entries(m.byLanguage).slice(0, 6)) console.log(`  ${lang.padEnd(12)} ${String(v.files).padStart(3)} files ${String(v.lines).padStart(6)} lines (${v.code} code)`);
+      return 0;
+    }
+    case 'semver': {
+      const [op, a, b] = pos;
+      if (op === 'bump') { const r = await REG.callTool('cf_semver', { op: 'bump', version: a, type: b || 'patch' }); console.log(r.next); return 0; }
+      if (op === 'compare') { const r = await REG.callTool('cf_semver', { op: 'compare', version: a, other: b }); console.log(String(r.result)); return 0; }
+      if (op === 'satisfies') { const r = await REG.callTool('cf_semver', { op: 'satisfies', version: a, range: b }); console.log(String(r.satisfies)); return r.satisfies ? 0 : 1; }
+      if (op === 'parse') { print(await REG.callTool('cf_semver', { op: 'parse', version: a })); return 0; }
+      throw new Error('usage: codeforge semver parse|compare|bump|satisfies <version> [other]');
+    }
     case 'verify': { const r = await REG.callTool('cf_verify', { root, commands: pos.length ? pos : undefined, task: typeof flags.task === 'string' ? flags.task : undefined }); console.log(`${r.verdict} — ${r.summary} (${r.ms} ms)`); for (const c of r.checks) console.log(`  ${c.ok ? 'PASS' : 'FAIL'} ${c.name}`); return r.verdict === 'PASS' ? 0 : 1; }
     case 'state': print(await REG.callTool('cf_state', { root })); return 0;
     case 'resume': print(await REG.callTool('cf_resume', { root })); return 0;
