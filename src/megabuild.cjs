@@ -246,8 +246,10 @@ async function fixPass(root, manifest, verify, opts, client, wstate, round) {
         rejected.push({ path: rel, error: String(e && e.message ? e.message : e).slice(0, 160) });
       }
     }
-  } else {
-    // GENERIC repair: labelled multi-file fix across the relevant files (when no single implementation target exists)
+  }
+  if (!focused || applied.length === 0) {
+    // GENERIC repair: labelled multi-file fix across the relevant files (also the fallback when the
+    // focused single-file repair produced no usable change)
     const pick = [];
     const push = (p) => { if (!pick.includes(p)) pick.push(p); };
     for (const p of targeted.hits) push(p);
