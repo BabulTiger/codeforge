@@ -1,0 +1,139 @@
+'use strict';
+/**
+ * codeforge/blueprints/helpers.cjs — shared code snippets used by blueprint generators.
+ * Each helper returns plain strings; no escaping tricks, no runtime deps.
+ */
+const U = require('../util.cjs');
+
+function fieldDefault(f) {
+  if (f.type === 'boolean') return 'false';
+  if (f.type === 'number' || f.type === 'integer') return '0';
+  if (f.type === 'date') return "''";
+  if (f.type === 'json') return 'null';
+  return "''";
+}
+
+function tsType(f) {
+  switch (f.type) {
+    case 'integer': case 'number': return 'number';
+    case 'boolean': return 'boolean';
+    case 'date': return 'string';
+    case 'json': return 'unknown';
+    default: return 'string';
+  }
+}
+
+function pyType(f) {
+  switch (f.type) {
+    case 'integer': return 'int';
+    case 'number': return 'float';
+    case 'boolean': return 'bool';
+    case 'date': return 'str';
+    case 'json': return 'dict';
+    default: return 'str';
+  }
+}
+
+function goType(f) {
+  switch (f.type) {
+    case 'integer': return 'int';
+    case 'number': return 'float64';
+    case 'boolean': return 'bool';
+    case 'date': return 'string';
+    case 'json': return 'map[string]any';
+    default: return 'string';
+  }
+}
+
+function sqlType(f) {
+  switch (f.type) {
+    case 'integer': return 'INTEGER';
+    case 'number': return 'NUMERIC(12,2)';
+    case 'boolean': return 'BOOLEAN';
+    case 'date': return 'TIMESTAMP';
+    case 'json': return 'JSONB';
+    case 'text': return 'TEXT';
+    case 'id': return 'UUID';
+    default: return 'VARCHAR(255)';
+  }
+}
+
+function zodLine(f) {
+  let base;
+  switch (f.type) {
+    case 'integer': base = 'z.number().int()'; break;
+    case 'number': base = 'z.number()'; break;
+    case 'boolean': base = 'z.boolean()'; break;
+    case 'date': base = 'z.string().datetime()'; break;
+    case 'json': base = 'z.record(z.string(), z.unknown())'; break;
+    case 'id': base = 'z.string().uuid()'; break;
+    default: base = 'z.string().min(1).max(255)';
+  }
+  if (!f.required) base += '.optional()';
+  return `  ${f.name}: ${base},`;
+}
+
+function zodSchema(entityName, fields) {
+  const lines = fields.map(zodLine).join('\n');
+  return `const ${entityName}Schema = z.object({\n${lines}\n});`;
+}
+
+function jsValidation(schemaVar, fields) {
+  const checks = [];
+  for (const f of fields) {
+    if (f.required) checks.push(`  if (body.${f.name} === undefined || body.${f.name} === null || body.${f.name} === '') errors.push('${f.name} is required');`);
+    if (f.type === 'integer' || f.type === 'number') checks.push(`  if (body.${f.name} !== undefined && typeof body.${f.name} !== 'number') errors.push('${f.name} must be a number');`);
+    if (f.type === 'boolean') checks.push(`  if (body.${f.name} !== undefined && typeof body.${f.name} !== 'boolean') errors.push('${f.name} must be a boolean');`);
+  }
+  return `function validate${U.pascal(schemaVar)}(body) {\n  const errors = [];\n${checks.join('\n') || "  // no field rules"}\n  return { ok: errors.length === 0, errors };\n}`;
+}
+
+function sqlTable(schema, entity) {
+  const cols = [`  id UUID PRIMARY KEY DEFAULT gen_random_uuid()`];
+  for (const f of entity.fields) {
+    if (f.name === 'id') continue;
+    cols.push(`  ${U.snake(f.name)} ${sqlType(f)}${f.required ? ' NOT NULL' : ''}${f.unique ? ' UNIQUE' : ''}`);
+  }
+  cols.push('  created_at TIMESTAMP NOT NULL DEFAULT now()', '  updated_at TIMESTAMP NOT NULL DEFAULT now()');
+  return `CREATE TABLE IF NOT EXISTS ${schema}.${entity.table} (\n${cols.join(',\n')}\n);`;
+}
+
+function packageJson({ name, version = '0.1.0', description = '', type = 'module', scripts = {}, dependencies = {}, devDependencies = {}, bin, engines }) {
+  const pkg = { name, version, description, private: true };
+  if (bin) { delete pkg.private; }
+  if (type) pkg.type = type;
+  if (bin) pkg.bin = bin;
+  if (scripts && Object.keys(scripts).length) pkg.scripts = scripts;
+  if (dependencies && Object.keys(dependencies).length) pkg.dependencies = dependencies;
+  if (devDependencies && Object.keys(devDependencies).length) pkg.devDependencies = devDependencies;
+  if (engines) pkg.engines = engines;
+  pkg.license = 'MIT';
+  return JSON.stringify(pkg, null, 2) + '\n';
+}
+
+function gitignore(extra = []) {
+  return ['node_modules/', 'dist/', 'build/', 'coverage/', '.env', '.env.*', '!.env.example', '*.log', '.DS_Store', '.forge/', ...extra].join('\n') + '\n';
+}
+
+function readme({ name, description, scripts = [], structure = [], commands = [], notes = [] }) {
+  const L = [`# ${name}`, '', description, '', '## Commands', '', '```bash', ...commands, '```', ''];
+  if (scripts.length) L.push('## Scripts', '', ...scripts.map((s) => `- \`${s.split(':')[0].trim()}\` — ${s.split(':').slice(1).join(':').trim()}`), '');
+  if (structure.length) L.push('## Structure', '', '```', ...structure, '```', '');
+  if (notes.length) L.push('## Notes', '', ...notes.map((n) => `- ${n}`), '');
+  L.push('Generated by codeforge.');
+  return L.join('\n') + '\n';
+}
+
+function dotenvExample(keys) { return (keys || []).map((k) => `${k}=`).join('\n') + '\n'; }
+
+/** Cross-file TODO / placeholder scanner (blueprints must produce zero). */
+function findPlaceholders(files) {
+  const bad = [];
+  for (const f of files) {
+    const m = String(f.content || '').match(/\b(TODO|FIXME|PLACEHOLDER|coming soon)\b/i);
+    if (m) bad.push({ path: f.path, marker: m[0] });
+  }
+  return bad;
+}
+
+module.exports = { fieldDefault, tsType, pyType, goType, sqlType, zodSchema, jsValidation, sqlTable, packageJson, gitignore, readme, dotenvExample, findPlaceholders };

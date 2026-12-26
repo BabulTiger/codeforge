@@ -1,0 +1,1042 @@
+{
+ "generatedAt": "2026-12-26T05:00:16.560Z",
+ "computedInMs": 23423,
+ "corpus": {
+  "urlsTotal": 10039,
+  "wikipediaUrls": 9799,
+  "docsUrls": 240,
+  "sources": {
+   "wikiSearch": 8234,
+   "wikiCategory": 1565,
+   "curatedDocs": 240
+  }
+ },
+ "wiki": {
+  "pagesFetched": 9758,
+  "pagesMissing": 0,
+  "batchesDone": 196,
+  "batchesTotal": 196,
+  "totalBytes": 244970523,
+  "totalWords": 36824032,
+  "totalLinks": 1019825,
+  "avgWords": 3774,
+  "medianWords": 1748,
+  "maxWords": 90968,
+  "categoriesDistinct": 17429,
+  "topPages": [
+   {
+    "title": "Glossary of baseball terms",
+    "words": 90968,
+    "bytes": 544529,
+    "links": 2735
+   },
+   {
+    "title": "List of accidents and incidents involving commercial aircraft",
+    "words": 74022,
+    "bytes": 459712,
+    "links": 2382
+   },
+   {
+    "title": "List of British generals and brigadiers",
+    "words": 65486,
+    "bytes": 487509,
+    "links": 4720
+   },
+   {
+    "title": "List of In Our Time programmes",
+    "words": 64929,
+    "bytes": 491104,
+    "links": 7044
+   },
+   {
+    "title": "List of association football stadiums by country",
+    "words": 63799,
+    "bytes": 474932,
+    "links": 9909
+   },
+   {
+    "title": "Lockheed Martin F-35 Lightning II",
+    "words": 63568,
+    "bytes": 390357,
+    "links": 786
+   },
+   {
+    "title": "2026 Serbian parliamentary election",
+    "words": 63250,
+    "bytes": 400079,
+    "links": 1254
+   },
+   {
+    "title": "2020–2021 China–India skirmishes",
+    "words": 62543,
+    "bytes": 398950,
+    "links": 613
+   },
+   {
+    "title": "Rafael Nadal",
+    "words": 62536,
+    "bytes": 385772,
+    "links": 1270
+   },
+   {
+    "title": "Android (operating system)",
+    "words": 61970,
+    "bytes": 397772,
+    "links": 1306
+   },
+   {
+    "title": "Walmart",
+    "words": 61884,
+    "bytes": 400112,
+    "links": 923
+   },
+   {
+    "title": "Affordable Care Act",
+    "words": 61173,
+    "bytes": 400794,
+    "links": 911
+   },
+   {
+    "title": "COVID-19 pandemic",
+    "words": 60291,
+    "bytes": 385702,
+    "links": 854
+   },
+   {
+    "title": "Border control",
+    "words": 57895,
+    "bytes": 386631,
+    "links": 1438
+   },
+   {
+    "title": "List of compositions by Jean Sibelius",
+    "words": 56585,
+    "bytes": 352419,
+    "links": 1057
+   },
+   {
+    "title": "Michael Schumacher",
+    "words": 55569,
+    "bytes": 353082,
+    "links": 1352
+   },
+   {
+    "title": "TikTok",
+    "words": 55495,
+    "bytes": 352888,
+    "links": 919
+   },
+   {
+    "title": "List of unicorn startup companies",
+    "words": 55294,
+    "bytes": 352100,
+    "links": 1221
+   },
+   {
+    "title": "Genovese crime family",
+    "words": 55078,
+    "bytes": 351571,
+    "links": 788
+   },
+   {
+    "title": "List of commercial video games with later released source code",
+    "words": 54255,
+    "bytes": 357472,
+    "links": 2128
+   },
+   {
+    "title": "List of x86 instructions",
+    "words": 53297,
+    "bytes": 338511,
+    "links": 659
+   },
+   {
+    "title": "File Allocation Table",
+    "words": 53251,
+    "bytes": 340953,
+    "links": 1268
+   },
+   {
+    "title": "Elon Musk",
+    "words": 52663,
+    "bytes": 331618,
+    "links": 1046
+   },
+   {
+    "title": "Joseph Lister",
+    "words": 52077,
+    "bytes": 325643,
+    "links": 873
+   },
+   {
+    "title": "Wikipedia",
+    "words": 51935,
+    "bytes": 345413,
+    "links": 964
+   }
+  ],
+  "topCategories": [
+   {
+    "name": "Living people",
+    "count": 362
+   },
+   {
+    "name": "Computer networking",
+    "count": 234
+   },
+   {
+    "name": "Cryptography",
+    "count": 216
+   },
+   {
+    "name": "Software using the MIT license",
+    "count": 208
+   },
+   {
+    "name": "Software using the Apache license",
+    "count": 200
+   },
+   {
+    "name": "Software using the GNU General Public License",
+    "count": 188
+   },
+   {
+    "name": "Cross-platform software",
+    "count": 178
+   },
+   {
+    "name": "Programming languages",
+    "count": 172
+   },
+   {
+    "name": "Cross-platform free software",
+    "count": 171
+   },
+   {
+    "name": "Cloud computing",
+    "count": 167
+   },
+   {
+    "name": "Computer security",
+    "count": 160
+   },
+   {
+    "name": "Algorithms",
+    "count": 142
+   },
+   {
+    "name": "Integrated development environments",
+    "count": 139
+   },
+   {
+    "name": "Software using the BSD license",
+    "count": 128
+   },
+   {
+    "name": "Web frameworks",
+    "count": 123
+   },
+   {
+    "name": "Free software programmed in C",
+    "count": 116
+   },
+   {
+    "name": "Linux distributions",
+    "count": 109
+   },
+   {
+    "name": "Year of birth missing (living people)",
+    "count": 106
+   },
+   {
+    "name": "C++",
+    "count": 102
+   },
+   {
+    "name": "Articles with example Java code",
+    "count": 100
+   }
+  ]
+ },
+ "docs": {
+  "resultsTotal": 240,
+  "ok": 235,
+  "failed": 5,
+  "totalBytes": 71393317,
+  "domains": 85,
+  "topDomains": [
+   {
+    "host": "developer.mozilla.org",
+    "count": 34
+   },
+   {
+    "host": "nodejs.org",
+    "count": 21
+   },
+   {
+    "host": "web.dev",
+    "count": 12
+   },
+   {
+    "host": "w3.org",
+    "count": 9
+   },
+   {
+    "host": "react.dev",
+    "count": 9
+   },
+   {
+    "host": "docs.python.org",
+    "count": 9
+   },
+   {
+    "host": "doc.rust-lang.org",
+    "count": 7
+   },
+   {
+    "host": "git-scm.com",
+    "count": 5
+   },
+   {
+    "host": "nextjs.org",
+    "count": 4
+   },
+   {
+    "host": "vuejs.org",
+    "count": 4
+   },
+   {
+    "host": "svelte.dev",
+    "count": 4
+   },
+   {
+    "host": "angular.dev",
+    "count": 4
+   },
+   {
+    "host": "tailwindcss.com",
+    "count": 4
+   },
+   {
+    "host": "typescriptlang.org",
+    "count": 4
+   },
+   {
+    "host": "go.dev",
+    "count": 4
+   },
+   {
+    "host": "postgresql.org",
+    "count": 4
+   },
+   {
+    "host": "rfc-editor.org",
+    "count": 4
+   },
+   {
+    "host": "docs.docker.com",
+    "count": 4
+   },
+   {
+    "host": "modelcontextprotocol.io",
+    "count": 4
+   },
+   {
+    "host": "fastapi.tiangolo.com",
+    "count": 3
+   }
+  ],
+  "failReasons": {
+   "HTTP status 404": 4,
+   "request failed: Range consisting of offset and length are ou": 1
+  }
+ },
+ "keywords": [
+  {
+   "name": "HTTP",
+   "group": "data",
+   "articles": 7805,
+   "mentions": 130702,
+   "coveragePct": 80
+  },
+  {
+   "name": "HTML",
+   "group": "language",
+   "articles": 7065,
+   "mentions": 77243,
+   "coveragePct": 72.4
+  },
+  {
+   "name": "programming language",
+   "group": "concept",
+   "articles": 3671,
+   "mentions": 27511,
+   "coveragePct": 37.6
+  },
+  {
+   "name": "R",
+   "group": "language",
+   "articles": 3587,
+   "mentions": 24010,
+   "coveragePct": 36.8
+  },
+  {
+   "name": "PHP",
+   "group": "language",
+   "articles": 2953,
+   "mentions": 15465,
+   "coveragePct": 30.3
+  },
+  {
+   "name": "GitHub",
+   "group": "infra",
+   "articles": 2634,
+   "mentions": 22447,
+   "coveragePct": 27
+  },
+  {
+   "name": "operating system",
+   "group": "concept",
+   "articles": 2449,
+   "mentions": 11508,
+   "coveragePct": 25.1
+  },
+  {
+   "name": "Linux",
+   "group": "infra",
+   "articles": 2419,
+   "mentions": 29342,
+   "coveragePct": 24.8
+  },
+  {
+   "name": "database",
+   "group": "concept",
+   "articles": 2190,
+   "mentions": 15101,
+   "coveragePct": 22.4
+  },
+  {
+   "name": "Java",
+   "group": "language",
+   "articles": 2124,
+   "mentions": 26793,
+   "coveragePct": 21.8
+  },
+  {
+   "name": "API",
+   "group": "concept",
+   "articles": 2066,
+   "mentions": 10378,
+   "coveragePct": 21.2
+  },
+  {
+   "name": "testing",
+   "group": "concept",
+   "articles": 1900,
+   "mentions": 10560,
+   "coveragePct": 19.5
+  },
+  {
+   "name": "Go",
+   "group": "language",
+   "articles": 1881,
+   "mentions": 7093,
+   "coveragePct": 19.3
+  },
+  {
+   "name": "open-source software",
+   "group": "concept",
+   "articles": 1751,
+   "mentions": 3382,
+   "coveragePct": 17.9
+  },
+  {
+   "name": "algorithm",
+   "group": "concept",
+   "articles": 1736,
+   "mentions": 13906,
+   "coveragePct": 17.8
+  },
+  {
+   "name": "C++",
+   "group": "language",
+   "articles": 1608,
+   "mentions": 10746,
+   "coveragePct": 16.5
+  },
+  {
+   "name": "compiler",
+   "group": "concept",
+   "articles": 1506,
+   "mentions": 9282,
+   "coveragePct": 15.4
+  },
+  {
+   "name": "Python",
+   "group": "language",
+   "articles": 1455,
+   "mentions": 11024,
+   "coveragePct": 14.9
+  },
+  {
+   "name": "JavaScript",
+   "group": "language",
+   "articles": 1397,
+   "mentions": 7703,
+   "coveragePct": 14.3
+  },
+  {
+   "name": "REST",
+   "group": "api",
+   "articles": 1129,
+   "mentions": 2152,
+   "coveragePct": 11.6
+  },
+  {
+   "name": "XML",
+   "group": "data",
+   "articles": 1004,
+   "mentions": 5526,
+   "coveragePct": 10.3
+  },
+  {
+   "name": "Shell",
+   "group": "language",
+   "articles": 859,
+   "mentions": 4973,
+   "coveragePct": 8.8
+  },
+  {
+   "name": "Ruby",
+   "group": "language",
+   "articles": 852,
+   "mentions": 5411,
+   "coveragePct": 8.7
+  },
+  {
+   "name": "SQL",
+   "group": "language",
+   "articles": 817,
+   "mentions": 8547,
+   "coveragePct": 8.4
+  },
+  {
+   "name": "authentication",
+   "group": "concept",
+   "articles": 747,
+   "mentions": 3439,
+   "coveragePct": 7.7
+  },
+  {
+   "name": "C#",
+   "group": "language",
+   "articles": 738,
+   "mentions": 2951,
+   "coveragePct": 7.6
+  },
+  {
+   "name": "object-oriented programming",
+   "group": "concept",
+   "articles": 735,
+   "mentions": 1977,
+   "coveragePct": 7.5
+  },
+  {
+   "name": "software engineering",
+   "group": "concept",
+   "articles": 721,
+   "mentions": 2002,
+   "coveragePct": 7.4
+  },
+  {
+   "name": "computer security",
+   "group": "concept",
+   "articles": 717,
+   "mentions": 1500,
+   "coveragePct": 7.3
+  },
+  {
+   "name": "debugging",
+   "group": "concept",
+   "articles": 639,
+   "mentions": 1902,
+   "coveragePct": 6.5
+  },
+  {
+   "name": "data structure",
+   "group": "concept",
+   "articles": 633,
+   "mentions": 1637,
+   "coveragePct": 6.5
+  },
+  {
+   "name": "CSS",
+   "group": "language",
+   "articles": 600,
+   "mentions": 5309,
+   "coveragePct": 6.1
+  },
+  {
+   "name": "machine learning",
+   "group": "concept",
+   "articles": 579,
+   "mentions": 2476,
+   "coveragePct": 5.9
+  },
+  {
+   "name": "Rust",
+   "group": "language",
+   "articles": 569,
+   "mentions": 4329,
+   "coveragePct": 5.8
+  },
+  {
+   "name": "Git",
+   "group": "infra",
+   "articles": 547,
+   "mentions": 3729,
+   "coveragePct": 5.6
+  },
+  {
+   "name": "asynchronous",
+   "group": "concept",
+   "articles": 491,
+   "mentions": 1675,
+   "coveragePct": 5
+  },
+  {
+   "name": "functional programming",
+   "group": "concept",
+   "articles": 488,
+   "mentions": 1521,
+   "coveragePct": 5
+  },
+  {
+   "name": "JSON",
+   "group": "data",
+   "articles": 454,
+   "mentions": 1876,
+   "coveragePct": 4.7
+  },
+  {
+   "name": "concurrency",
+   "group": "concept",
+   "articles": 422,
+   "mentions": 1331,
+   "coveragePct": 4.3
+  },
+  {
+   "name": "distributed computing",
+   "group": "concept",
+   "articles": 415,
+   "mentions": 874,
+   "coveragePct": 4.3
+  },
+  {
+   "name": "Haskell",
+   "group": "language",
+   "articles": 388,
+   "mentions": 2702,
+   "coveragePct": 4
+  },
+  {
+   "name": "caching",
+   "group": "concept",
+   "articles": 355,
+   "mentions": 1093,
+   "coveragePct": 3.6
+  },
+  {
+   "name": "MySQL",
+   "group": "database",
+   "articles": 354,
+   "mentions": 2890,
+   "coveragePct": 3.6
+  },
+  {
+   "name": "Swift",
+   "group": "language",
+   "articles": 353,
+   "mentions": 2417,
+   "coveragePct": 3.6
+  },
+  {
+   "name": "version control",
+   "group": "concept",
+   "articles": 353,
+   "mentions": 1103,
+   "coveragePct": 3.6
+  },
+  {
+   "name": "Scala",
+   "group": "language",
+   "articles": 350,
+   "mentions": 2553,
+   "coveragePct": 3.6
+  },
+  {
+   "name": "command-line interface",
+   "group": "concept",
+   "articles": 309,
+   "mentions": 424,
+   "coveragePct": 3.2
+  },
+  {
+   "name": "Amazon Web Services",
+   "group": "infra",
+   "articles": 279,
+   "mentions": 570,
+   "coveragePct": 2.9
+  },
+  {
+   "name": "PostgreSQL",
+   "group": "database",
+   "articles": 279,
+   "mentions": 1493,
+   "coveragePct": 2.9
+  },
+  {
+   "name": "Node.js",
+   "group": "framework",
+   "articles": 272,
+   "mentions": 785,
+   "coveragePct": 2.8
+  },
+  {
+   "name": "Docker",
+   "group": "infra",
+   "articles": 271,
+   "mentions": 1600,
+   "coveragePct": 2.8
+  },
+  {
+   "name": "TypeScript",
+   "group": "language",
+   "articles": 268,
+   "mentions": 1068,
+   "coveragePct": 2.7
+  },
+  {
+   "name": "Google Cloud",
+   "group": "infra",
+   "articles": 238,
+   "mentions": 733,
+   "coveragePct": 2.4
+  },
+  {
+   "name": "Ruby on Rails",
+   "group": "framework",
+   "articles": 236,
+   "mentions": 511,
+   "coveragePct": 2.4
+  },
+  {
+   "name": "React",
+   "group": "framework",
+   "articles": 235,
+   "mentions": 1122,
+   "coveragePct": 2.4
+  },
+  {
+   "name": "Microsoft Azure",
+   "group": "infra",
+   "articles": 228,
+   "mentions": 493,
+   "coveragePct": 2.3
+  },
+  {
+   "name": "Lua",
+   "group": "language",
+   "articles": 221,
+   "mentions": 1185,
+   "coveragePct": 2.3
+  },
+  {
+   "name": "DevOps",
+   "group": "concept",
+   "articles": 221,
+   "mentions": 992,
+   "coveragePct": 2.3
+  },
+  {
+   "name": "Kubernetes",
+   "group": "infra",
+   "articles": 214,
+   "mentions": 1432,
+   "coveragePct": 2.2
+  },
+  {
+   "name": "continuous integration",
+   "group": "concept",
+   "articles": 200,
+   "mentions": 422,
+   "coveragePct": 2
+  },
+  {
+   "name": "Kotlin",
+   "group": "language",
+   "articles": 193,
+   "mentions": 1098,
+   "coveragePct": 2
+  },
+  {
+   "name": "unit testing",
+   "group": "concept",
+   "articles": 192,
+   "mentions": 609,
+   "coveragePct": 2
+  },
+  {
+   "name": "Bootstrap",
+   "group": "framework",
+   "articles": 168,
+   "mentions": 439,
+   "coveragePct": 1.7
+  },
+  {
+   "name": "regular expression",
+   "group": "concept",
+   "articles": 168,
+   "mentions": 341,
+   "coveragePct": 1.7
+  },
+  {
+   "name": "SQLite",
+   "group": "database",
+   "articles": 164,
+   "mentions": 623,
+   "coveragePct": 1.7
+  },
+  {
+   "name": "jQuery",
+   "group": "framework",
+   "articles": 144,
+   "mentions": 922,
+   "coveragePct": 1.5
+  },
+  {
+   "name": "MongoDB",
+   "group": "database",
+   "articles": 140,
+   "mentions": 673,
+   "coveragePct": 1.4
+  },
+  {
+   "name": "Agile software development",
+   "group": "concept",
+   "articles": 138,
+   "mentions": 339,
+   "coveragePct": 1.4
+  },
+  {
+   "name": "Dart",
+   "group": "language",
+   "articles": 137,
+   "mentions": 726,
+   "coveragePct": 1.4
+  },
+  {
+   "name": "Electron",
+   "group": "framework",
+   "articles": 137,
+   "mentions": 568,
+   "coveragePct": 1.4
+  },
+  {
+   "name": "microservices",
+   "group": "concept",
+   "articles": 134,
+   "mentions": 402,
+   "coveragePct": 1.4
+  },
+  {
+   "name": "Angular",
+   "group": "framework",
+   "articles": 126,
+   "mentions": 700,
+   "coveragePct": 1.3
+  },
+  {
+   "name": "Elixir",
+   "group": "language",
+   "articles": 125,
+   "mentions": 658,
+   "coveragePct": 1.3
+  },
+  {
+   "name": "WebAssembly",
+   "group": "data",
+   "articles": 118,
+   "mentions": 734,
+   "coveragePct": 1.2
+  },
+  {
+   "name": "code review",
+   "group": "concept",
+   "articles": 110,
+   "mentions": 229,
+   "coveragePct": 1.1
+  },
+  {
+   "name": "software design pattern",
+   "group": "concept",
+   "articles": 108,
+   "mentions": 145,
+   "coveragePct": 1.1
+  },
+  {
+   "name": "Nginx",
+   "group": "infra",
+   "articles": 100,
+   "mentions": 617,
+   "coveragePct": 1
+  },
+  {
+   "name": "Django",
+   "group": "framework",
+   "articles": 99,
+   "mentions": 580,
+   "coveragePct": 1
+  },
+  {
+   "name": "Vue.js",
+   "group": "framework",
+   "articles": 98,
+   "mentions": 249,
+   "coveragePct": 1
+  },
+  {
+   "name": "YAML",
+   "group": "data",
+   "articles": 88,
+   "mentions": 466,
+   "coveragePct": 0.9
+  },
+  {
+   "name": "WebSocket",
+   "group": "data",
+   "articles": 88,
+   "mentions": 335,
+   "coveragePct": 0.9
+  },
+  {
+   "name": "Redis",
+   "group": "database",
+   "articles": 85,
+   "mentions": 615,
+   "coveragePct": 0.9
+  },
+  {
+   "name": "code refactoring",
+   "group": "concept",
+   "articles": 85,
+   "mentions": 102,
+   "coveragePct": 0.9
+  },
+  {
+   "name": "Laravel",
+   "group": "framework",
+   "articles": 77,
+   "mentions": 348,
+   "coveragePct": 0.8
+  },
+  {
+   "name": "GraphQL",
+   "group": "api",
+   "articles": 64,
+   "mentions": 211,
+   "coveragePct": 0.7
+  },
+  {
+   "name": "OAuth",
+   "group": "concept",
+   "articles": 56,
+   "mentions": 325,
+   "coveragePct": 0.6
+  },
+  {
+   "name": "Scrum",
+   "group": "concept",
+   "articles": 55,
+   "mentions": 418,
+   "coveragePct": 0.6
+  },
+  {
+   "name": "Svelte",
+   "group": "framework",
+   "articles": 53,
+   "mentions": 275,
+   "coveragePct": 0.5
+  },
+  {
+   "name": "Redux",
+   "group": "framework",
+   "articles": 44,
+   "mentions": 133,
+   "coveragePct": 0.5
+  },
+  {
+   "name": "Flask",
+   "group": "framework",
+   "articles": 42,
+   "mentions": 139,
+   "coveragePct": 0.4
+  },
+  {
+   "name": "Next.js",
+   "group": "framework",
+   "articles": 38,
+   "mentions": 135,
+   "coveragePct": 0.4
+  },
+  {
+   "name": "serverless computing",
+   "group": "concept",
+   "articles": 38,
+   "mentions": 78,
+   "coveragePct": 0.4
+  },
+  {
+   "name": "gRPC",
+   "group": "api",
+   "articles": 36,
+   "mentions": 131,
+   "coveragePct": 0.4
+  },
+  {
+   "name": "Express.js",
+   "group": "framework",
+   "articles": 27,
+   "mentions": 47,
+   "coveragePct": 0.3
+  },
+  {
+   "name": "Spring Boot",
+   "group": "framework",
+   "articles": 20,
+   "mentions": 92,
+   "coveragePct": 0.2
+  },
+  {
+   "name": "JSON Web Token",
+   "group": "concept",
+   "articles": 14,
+   "mentions": 24,
+   "coveragePct": 0.1
+  },
+  {
+   "name": "FastAPI",
+   "group": "framework",
+   "articles": 10,
+   "mentions": 61,
+   "coveragePct": 0.1
+  },
+  {
+   "name": "Tailwind CSS",
+   "group": "framework",
+   "articles": 7,
+   "mentions": 29,
+   "coveragePct": 0.1
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Selftest (engine assertions)
+        run: node scripts/selftest.cjs
+
+      - name: Test suite
+        run: node scripts/run-tests.cjs
+
+      - name: MCP protocol selftest
+        run: node src/server.cjs --selftest
+
+      - name: Verify all (selftest + tests + protocol + blueprints + tools + line gate)
+        run: node scripts/verify-all.cjs --min 4000
+
+      - name: Bench
+        run: node bench/bench.cjs
