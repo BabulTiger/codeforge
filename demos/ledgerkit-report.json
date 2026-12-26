@@ -1,0 +1,235 @@
+{
+  "name": "ledgerkit",
+  "source": "codeforge megabuild",
+  "generatedAt": "2026-12-26T16:18:51.740Z",
+  "root": "C:/Users/Sushant Sing/Downloads/Movies/codeforge/examples/out/ledgerkit",
+  "tasks": 12,
+  "waves": [
+    [
+      "src/errors.js",
+      "src/dates.js",
+      "src/money.js"
+    ],
+    [
+      "src/chart.js",
+      "src/journal.js",
+      "test/money.test.js"
+    ],
+    [
+      "src/csv.js",
+      "test/journal.test.js",
+      "src/reports.js",
+      "src/store.js"
+    ],
+    [
+      "test/reports.test.js",
+      "bin/ledger.js"
+    ]
+  ],
+  "status": "PASS",
+  "verification": {
+    "ok": true,
+    "commands": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "checks": [
+      {
+        "name": "node --test",
+        "ok": true,
+        "code": 0
+      },
+      {
+        "name": "syntax:12 files",
+        "ok": true,
+        "code": 0
+      }
+    ],
+    "proof": {
+      "id": "proof_my4mjf17_e1f95651",
+      "verdict": "PASS",
+      "hash": "606aba65eb8f66f33d43d55d10a5f7148d703b020bd37bf243e0421b0a00e705"
+    }
+  },
+  "fixRounds": [],
+  "metrics": {
+    "wallMs": 1031,
+    "lines": 1535,
+    "filesDone": 12,
+    "failedTasks": 0,
+    "aborted": false,
+    "waves": 4,
+    "calls": 0,
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "repaired": 0,
+    "continued": 0,
+    "fixRounds": 0,
+    "resumedFiles": 12,
+    "linesPerSec": 1488.8,
+    "avgCallMs": 0,
+    "sumTaskMs": 0,
+    "effectiveParallelism": 0,
+    "normalAgent": {
+      "model": "resume / verify-only run: no generation calls in this run (files were generated earlier)",
+      "normalLinesPerCall": 250,
+      "speedupVsNormal": null,
+      "estNormalMs": null,
+      "note": "speedup is measured on the generation run, not on resume runs"
+    },
+    "est100kMinutesAtThisRate": 1.1
+  },
+  "tune": null,
+  "workers": 4,
+  "client": {
+    "provider": "nvidia",
+    "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "stats": {
+      "calls": 0,
+      "ok": 0,
+      "failed": 0,
+      "retries": 0,
+      "modelSwitches": 0,
+      "safetyRetries": 0,
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "msTotal": 0,
+      "byModel": {}
+    }
+  },
+  "taskResults": [
+    {
+      "path": "src/errors.js",
+      "status": "skipped",
+      "lines": 53,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/dates.js",
+      "status": "skipped",
+      "lines": 129,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/money.js",
+      "status": "skipped",
+      "lines": 228,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/chart.js",
+      "status": "skipped",
+      "lines": 85,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/journal.js",
+      "status": "skipped",
+      "lines": 178,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "test/money.test.js",
+      "status": "skipped",
+      "lines": 58,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/csv.js",
+      "status": "skipped",
+      "lines": 199,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "test/journal.test.js",
+      "status": "skipped",
+      "lines": 144,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/reports.js",
+      "status": "skipped",
+      "lines": 214,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "src/store.js",
+      "status": "skipped",
+      "lines": 118,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "test/reports.test.js",
+      "status": "skipped",
+      "lines": 68,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    },
+    {
+      "path": "bin/ledger.js",
+      "status": "skipped",
+      "lines": 61,
+      "ms": 0,
+      "calls": 0,
+      "repairs": 0,
+      "continuations": 0,
+      "model": null,
+      "error": null
+    }
+  ]
+}
