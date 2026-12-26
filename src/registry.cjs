@@ -13,13 +13,17 @@ const PL = require('./planner.cjs');
 const VF = require('./verifier.cjs');
 const SC = require('./scheduler.cjs');
 const MT = require('./metrics.cjs');
+const LLM = require('./llm.cjs');
+const TA = require('./autotune.cjs');
+const AIGEN = require('./aigen.cjs');
+const MB = require('./megabuild.cjs');
 const PW = require('./parwriter.cjs');
 const DG = require('./depgraph.cjs');
 const CM = require('./codemetrics.cjs');
 const SV = require('./semver.cjs');
 const BP = require('./blueprints/index.cjs');
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const TOOLS = [];
 function tool(name, description, inputSchema, handler) { TOOLS.push({ name, description, inputSchema, handler }); }
 const S = (props = {}, required = [], extra = {}) => ({ type: 'object', properties: props, required, additionalProperties: false, ...extra });
@@ -278,6 +282,113 @@ tool('cf_semver', 'Semantic versioning 2.0: parse, compare, bump (major|minor|pa
     case 'maxSatisfying': return { range: a.range, max: SV.maxSatisfying(a.versions || [], a.range) };
     default: throw new Error(`unknown semver op: ${a.op}`);
   }
+});
+
+/* ------------------------------------------------------------------ parallel AI code generation */
+function aiClientOptions(a) {
+  const o = {};
+  if (a.provider) o.provider = a.provider;
+  if (a.model) o.model = a.model;
+  if (a.baseUrl) o.baseUrl = a.baseUrl;
+  if (a.maxOutputTokens) o.maxOutputTokens = a.maxOutputTokens;
+  if (a.temperature !== undefined) o.temperature = a.temperature;
+  if (a.timeoutMs) o.timeoutMs = a.timeoutMs;
+  if (a.retries !== undefined) o.retries = a.retries;
+  return o; // API keys always come from the environment (never from tool arguments)
+}
+function tasksFromInput(a) {
+  let src = a.tasks;
+  if (!src && a.manifest) {
+    src = a.manifest;
+    if (typeof src === 'string') {
+      const file = path.resolve(rootOf(a), src);
+      src = U.readJson(file, null);
+      if (!src) throw new Error(`manifest file not readable or invalid JSON: ${a.manifest}`);
+    }
+  }
+  if (!src) throw new Error('cf_ai_generate needs tasks (array or {path: prompt} map) or manifest');
+  if (Array.isArray(src)) return src;
+  if (Array.isArray(src.tasks)) return src.tasks;
+  if (Array.isArray(src.files)) return src.files;
+  if (typeof src === 'object') return Object.entries(src).map(([p, v]) => (typeof v === 'string' ? { path: p, prompt: v } : { path: p, ...v }));
+  throw new Error('tasks must be an array, {tasks|files: [...]} or a {path: prompt} map');
+}
+function compactAiSummary(r) {
+  return {
+    ok: r.ok, aborted: r.aborted || false, total: r.total, done: r.done, skipped: r.skipped, failed: r.failed, pending: r.pending || 0,
+    lines: r.lines, bytes: r.bytes, repaired: r.repaired, continued: r.continued,
+    calls: r.calls, tokensIn: r.tokensIn, tokensOut: r.tokensOut, workers: r.workers, wallMs: r.wallMs, sumTaskMs: r.sumTaskMs,
+    effectiveParallelism: r.effectiveParallelism, linesPerSec: r.linesPerSec,
+    tune: r.tune || null, failedTasks: r.failedTasks || [],
+    tasks: (r.tasks || []).map((t) => ({ path: t.path, status: t.status, lines: t.lines || 0, ms: t.ms || 0, calls: t.calls || 0, repairs: t.repairs || 0, continuations: t.continuations || 0, model: t.model || null, error: t.error || null })),
+    client: r.client ? { provider: r.client.provider, model: r.client.model, stats: r.client.stats } : null,
+  };
+}
+
+tool('cf_ai_providers', 'List AI providers for the parallel codegen engine and whether they are configured (env key names only; secrets are never returned) + which provider would be auto-detected.', S({}), () => {
+  const detected = LLM.detectProvider(process.env);
+  return {
+    detected: detected ? detected.id : null,
+    providers: LLM.discoverProviders(process.env),
+    env: ['CODEFORGE_AI_PROVIDER', 'CODEFORGE_AI_MODEL', 'CODEFORGE_AI_BASE_URL', 'CODEFORGE_AI_API_KEY', 'CODEFORGE_AI_FALLBACK_MODELS'],
+  };
+});
+
+tool('cf_ai_probe', 'Auto-tune: run a few-second speed probe against the configured provider (1 single request + parallel bursts 4 and 8, small 64-token code answers) and return measured tokens/sec, concurrency scaling, rate-limit detection, the recommended worker count (up to maxWorkers), estimated lines/sec and the 100k-line projection. Results are cached for 30 min.', S({
+  root: str('Workspace directory (for the .forge/autotune.json cache).'),
+  provider: str('Provider id (default: auto-detected from env).'), model: str('Model override.'), baseUrl: str('OpenAI-compatible base URL override.'),
+  maxWorkers: num('Upper bound for the recommendation (default 16).'), sampleTokens: num('Output tokens per probe call (default 64).'),
+  force: bool('Ignore cached probe results.'), ttlMin: num('Cache TTL in minutes (default 30; 0 = no cache).'),
+}, []), async (a) => {
+  const root = rootOf(a); const client = LLM.createClient(aiClientOptions(a));
+  const tune = await TA.probeAndTune(client, { root, maxWorkers: a.maxWorkers === undefined ? 16 : a.maxWorkers, sampleTokens: a.sampleTokens, force: !!a.force, ttlMs: a.ttlMin === undefined ? undefined : Number(a.ttlMin) * 60000 });
+  return { ...tune, summary: TA.formatTune(tune) };
+});
+
+tool('cf_ai_generate', 'Parallel AI code generation: every task = one file. When workers is omitted the engine auto-probes provider speed and picks the worker count. Each worker writes via the crash-safe writer, verifies syntax (JS/JSON/Python + balance gate for TS/Go/Rust/Vue/Svelte), self-repairs failures (error feedback loop), continues cut-off output until the file is complete, and resumes from .forge/aigen-state.json after a crash/abort.', S({
+  root: str('Workspace directory.'),
+  tasks: anyObj('Array of {path, prompt, contract?, language?, targetLines?, deps?, maxTokens?} or a {path: prompt} map.'),
+  manifest: anyObj('Alternative to tasks: manifest object or workspace-relative manifest JSON path.'),
+  workers: num('Parallel AI workers. Omit to auto-tune (recommended).'), maxWorkers: num('Auto-tune upper bound (default 16).'),
+  maxRepair: num('Syntax self-repair rounds per file (default 2).'), maxContinuations: num('Continuation calls for cut-off output (default 8).'),
+  maxChunkLines: num('Chunk size for the crash-safe writer (default 2000).'), verify: bool('Run syntax verification (default true).'),
+  resume: bool('Skip tasks already completed in aigen-state.json (default true).'), forceProbe: bool('Ignore cached probe results.'),
+  provider: str('Provider override.'), model: str('Model override.'), baseUrl: str('Base URL override.'),
+  maxOutputTokens: num('Max output tokens per call (default 16000).'), temperature: num('Sampling temperature.'), timeoutMs: num('Per-request timeout ms.'),
+  context: str('Project context injected into every prompt.'),
+}, []), async (a) => {
+  const root = rootOf(a); const tasks = tasksFromInput(a);
+  const client = LLM.createClient(aiClientOptions(a));
+  const r = await AIGEN.generateFiles(root, tasks, {
+    client, concurrency: a.workers === undefined ? undefined : a.workers, maxWorkers: a.maxWorkers, forceProbe: !!a.forceProbe,
+    maxRepair: a.maxRepair, maxContinuations: a.maxContinuations, maxChunkLines: a.maxChunkLines, verify: a.verify !== false, resume: a.resume !== false,
+    baseContext: a.context || '', maxOutputTokens: a.maxOutputTokens, state: openState(a),
+  });
+  return compactAiSummary(r);
+});
+
+tool('cf_ai_build', 'Mega build: run a whole project manifest through the parallel AI engine. Tasks run in dependency waves; worker count is auto-tuned from a speed probe when workers is omitted; the project is verified (syntax + commands such as "node --test"); failures go back to the AI as labelled multi-file repair rounds (maxFixRounds); a hash-chained proof and .forge/megabuild-report.json with speedup metrics are written.', S({
+  root: str('Workspace directory.'),
+  manifest: anyObj('Manifest object {name, context, tasks:[...], verify:{commands:[...]}} or {path: prompt} map or task array.'),
+  manifestPath: str('Workspace-relative path to a manifest JSON file (alternative to manifest).'),
+  workers: num('Parallel AI workers. Omit to auto-tune.'), maxWorkers: num('Auto-tune upper bound (default 16).'),
+  maxRepair: num('Syntax self-repair rounds per file (default 2).'), maxFixRounds: num('Project-level AI fix rounds after failed verification (default 1).'),
+  verifyCommands: { type: 'array', items: { type: 'string' }, description: 'Extra verification commands (e.g. ["node --test"]).' },
+  resume: bool('Resume from aigen-state.json (default true).'), forceProbe: bool('Ignore cached probe results.'),
+  provider: str('Provider override.'), model: str('Model override.'), baseUrl: str('Base URL override.'),
+  maxOutputTokens: num('Max output tokens per call (default 16000).'), temperature: num('Sampling temperature.'), timeoutMs: num('Per-request timeout ms.'),
+}, []), async (a) => {
+  const root = rootOf(a);
+  let manifest = a.manifest;
+  if (!manifest && a.manifestPath) { manifest = U.readJson(path.resolve(root, a.manifestPath), null); if (!manifest) throw new Error(`manifest file not readable or invalid JSON: ${a.manifestPath}`); }
+  if (!manifest) throw new Error('cf_ai_build needs manifest or manifestPath');
+  const client = LLM.createClient(aiClientOptions(a));
+  const report = await MB.runMegaBuild(root, manifest, {
+    client, state: openState(a), workers: a.workers === undefined ? undefined : a.workers, maxWorkers: a.maxWorkers, forceProbe: !!a.forceProbe,
+    maxRepair: a.maxRepair, maxFixRounds: a.maxFixRounds, verifyCommands: a.verifyCommands, resume: a.resume !== false,
+    maxOutputTokens: a.maxOutputTokens, temperature: a.temperature, timeoutMs: a.timeoutMs,
+  });
+  return report;
 });
 
 /* ------------------------------------------------------------------ public API */

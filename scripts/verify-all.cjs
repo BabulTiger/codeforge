@@ -76,6 +76,18 @@ async function toolSweep() {
     await call('cf_depgraph', { root });
     await call('cf_codemetrics', { root });
     await call('cf_semver', { op: 'bump', version: '1.2.3', type: 'minor' });
+    // AI tools against an in-process mock OpenAI-compatible server (no network, no real provider needed)
+    const { createMockServer } = require('../test/helpers/mock-llm.cjs');
+    const mock = await createMockServer((ctx) => {
+      if (/^FILE: /m.test(ctx.userText)) return { content: '```js\nexport const mockValue = 1;\n```', completionTokens: 20 };
+      return { content: 'x'.repeat(64), completionTokens: 16 };
+    });
+    try {
+      await call('cf_ai_providers', {});
+      await call('cf_ai_probe', { root, provider: 'custom', baseUrl: mock.url, model: 'mock', maxWorkers: 8, sampleTokens: 16, force: true });
+      await call('cf_ai_generate', { root, provider: 'custom', baseUrl: mock.url, model: 'mock', tasks: [{ path: 'src/ai_sweep.js', prompt: 'ai sweep module' }], workers: 1, resume: false });
+      await call('cf_ai_build', { root, provider: 'custom', baseUrl: mock.url, model: 'mock', manifest: { name: 'sweep', tasks: [{ path: 'src/ai_sweep2.js', prompt: 'second module' }], verify: { commands: [] } }, workers: 1, maxFixRounds: 0, resume: false });
+    } finally { await mock.close(); }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -323,6 +323,6 @@ test('registry: cf_write_parallel, cf_depgraph, cf_codemetrics, cf_semver work t
   assert.equal(sv2.satisfies, true);
   const sv3 = await REG.callTool('cf_semver', { op: 'maxSatisfying', versions: ['1.0.0', '1.4.0', '2.0.0'], range: '^1.0.0' });
   assert.equal(sv3.max, '1.4.0');
-  assert.equal(REG.TOOLS.length, 28);
+  assert.equal(REG.TOOLS.length, 32);
   await assert.rejects(() => REG.callTool('cf_semver', { op: 'nope' }), /unknown semver op/);
 });

@@ -8,10 +8,14 @@ Common conventions:
 - Tools return plain JSON objects; the MCP server wraps them as `content[0].text` (pretty JSON) and `structuredContent`.
 - Failures inside a tool become MCP `isError: true` results with the message; the server never crashes.
 
-## Quick index (28 tools)
+## Quick index (32 tools)
 
 | # | Tool | One-liner |
 | ---: | --- | --- |
+| 29 | `cf_ai_providers` | list AI providers + auto-detected one (no secrets) |
+| 30 | `cf_ai_probe` | few-second speed probe → recommended worker count (auto-tune) |
+| 31 | `cf_ai_generate` | parallel AI file generation (continuation, verify, self-repair, resume, auto-tune) |
+| 32 | `cf_ai_build` | full project build: waves → AI → verify → AI fix rounds → proof + report |
 | 25 | `cf_write_parallel` | write many files at once in parallel (worker pool, chunk assembly, hash verify) |
 | 26 | `cf_depgraph` | module dependency graph: edges, cycles, topo order, orphans |
 | 27 | `cf_codemetrics` | LOC/functions/classes/complexity/TODOs per file + workspace totals |
@@ -190,6 +194,24 @@ Note: parsing is regex/line based (fast, language-agnostic); complexity is a dec
 Args: `op` (required: `parse|compare|bump|satisfies|sort|maxSatisfying`), `version?`, `other?`, `versions?`, `range?`, `type?` (bump type), `preid?`
 Ranges: `^ ~ >= <= > < = * x` (space = AND, `||` = OR, `1.2.3 - 2.0.0` hyphen). Prereleases only satisfy ranges that mention a prerelease.
 Returns: op-specific `{ parsed, result, next, satisfies, sorted, descending, max }`.
+
+## 29. `cf_ai_providers`
+No args. Returns `{ detected, providers[{provider, label, baseUrl, envKey, configured, keyPresent, defaultModel, fallbackModels, disableThinking}], env[] }`. Keys are never returned — only env variable names.
+
+## 30. `cf_ai_probe`
+Args: `root?`, `provider?`, `model?`, `baseUrl?`, `maxWorkers?` (default 16), `sampleTokens?` (default 64), `force?`, `ttlMin?` (default 30; 0 disables cache).
+Runs 1 single request + parallel bursts (4, then 8 if healthy and still scaling) of small code answers; detects 429 and saturation; caches in memory + `.forge/autotune.json`.
+Returns `{ ok, single{tokPerSec, latencyMs, model}, levels[{concurrency, ok, failed, rateLimited, tokPerSec, scaling}], recommendedWorkers, estTokensPerSec, estLinesPerSec, estParallelSpeedup, rateLimited, saturated, normalAgent{...}, probeCalls, probeMs, cached, summary }`.
+
+## 31. `cf_ai_generate`
+Args: `root?`, `tasks` (array or `{path: prompt}` map) | `manifest`, `workers?` (omit = auto-tune), `maxWorkers?` (16), `maxRepair?` (2), `maxContinuations?` (8), `maxChunkLines?` (2000), `verify?` (true), `resume?` (true), `forceProbe?`, `provider?`, `model?`, `baseUrl?`, `maxOutputTokens?` (16000), `temperature?`, `timeoutMs?`, `context?`.
+Returns a compact summary: `{ ok, aborted, total, done, skipped, failed, pending, lines, bytes, repaired, continued, calls, tokensIn, tokensOut, workers, wallMs, effectiveParallelism, linesPerSec, tune, failedTasks, tasks[{path,status,lines,ms,calls,repairs,continuations,model,error}], client{provider,model,stats} }`.
+
+## 32. `cf_ai_build`
+Args: `root?`, `manifest` | `manifestPath`, `workers?` (omit = auto-tune), `maxWorkers?`, `maxRepair?`, `maxFixRounds?` (1), `verifyCommands?[]`, `resume?`, `forceProbe?`, `provider?`, `model?`, `baseUrl?`, `maxOutputTokens?`, `temperature?`, `timeoutMs?`.
+Returns the megabuild report: `{ name, status: PASS|FAIL|aborted|unverified, tasks, waves, verification{ok, commands, checks[], proof}, fixRounds[], metrics{wallMs, lines, linesPerSec, calls, tokensIn/Out, repaired, continued, sumTaskMs, effectiveParallelism, avgCallMs, normalAgent{speedupVsNormal, estNormalMs, normalLinesPerCall}, est100kMinutesAtThisRate}, tune, client, taskResults[] }` and writes `.forge/megabuild-report.json`.
+
+Full engine documentation: [`docs/AI-ENGINE.md`](AI-ENGINE.md).
 
 ## Error messages you may see (and what they mean)
 

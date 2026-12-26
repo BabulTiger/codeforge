@@ -2,6 +2,24 @@
 
 All notable changes to codeforge are documented here. Format follows Keep a Changelog; versions use SemVer.
 
+## [0.3.0] — 2026-12-26
+
+Parallel AI code-generation engine: real LLM workers write big files in parallel, check and repair themselves, resume after crashes, and auto-tune their worker count from a few-second speed probe.
+
+### Added
+- `src/llm.cjs` — OpenAI-compatible chat client (zero deps): provider presets (nvidia, openrouter, openai, deepseek, groq, ollama, lmstudio, custom), env-first config resolution (keys never logged/returned; `maskSecret`), request timeouts, retries on 429/5xx/network with Retry-After + backoff, automatic model fallback chain on 404/410/DEGRADED/unsupported, content-safety retry, empty reasoning-only retry, `chatJSON`, usage stats.
+- `src/extract.cjs` — reply → files: single fenced block, labelled multifile (`### FILE: path`), JSON file maps; truncation/cut-off detection (`looksIncomplete`, `braceBalance`, `cutOff` logic), `continuePrompt`, `stripFence`, `joinContinuation`.
+- `src/autotune.cjs` — automatic speed probe + worker decision: single request (64 tokens) → burst 4 → burst 8; aggregate tok/s, scaling, 429 detection, saturation detection; `recommendedWorkers` (up to `maxWorkers`, default 16); estimates `estLinesPerSec`, `estParallelSpeedup`, 100k-line projection, normal-agent baseline; cached per client + `.forge/autotune.json` (TTL 30 min); `evaluate()`, `formatTune()`.
+- `src/aigen.cjs` — parallel AI worker pool: auto-tune when workers omitted; prompt builder (path/language/target lines/contract/deps/context); continuation loop for cut-off answers (3,000+ line files assembled across calls); crash-safe write via `writer.writeChunked`; syntax verify (JS/JSON/Python + balanced-brace gate for TS/TSX/Vue/Svelte/Go/Rust); self-repair loop (verification error + previous code sent back → fixed file re-verified, up to `maxRepair`); resume from `.forge/aigen-state.json` (done+hash → skipped; crashed `running` → retried); metrics (lines/s, effective parallelism, tokens, repairs).
+- `src/megabuild.cjs` — project orchestrator: dependency waves → `aigen` → project verification (syntax + commands) → AI fix pass on failing output (labelled multi-file corrections, manifest paths only, re-verify, up to `maxFixRounds`) → hash-chained proof + `.forge/megabuild-report.json` (metrics incl. `speedupVsNormal` baseline).
+- New MCP tools (28 → 32): `cf_ai_providers`, `cf_ai_probe`, `cf_ai_generate`, `cf_ai_build`. New CLI: `codeforge ai providers|probe|generate|build`.
+- Tests: `test/llm.autotune.test.cjs` (12), `test/aigen.test.cjs` (7), `test/megabuild.test.cjs` (6), `test/helpers/mock-llm.cjs` (local OpenAI-compatible mock server for deterministic runs). Suite: 107 tests. Selftest: 66 assertions. verify-all tool sweep now 32/32 (AI tools exercised against an in-process mock provider).
+- Docs: `docs/AI-ENGINE.md`.
+
+### Changed
+- Registry/server/CLI version 0.2.0 → 0.3.0; selftest/server-cli counts updated.
+- Continuation loop only treats an answer as cut-off when finish_reason=length or the code fence is still open — a complete fenced block with a syntax error goes straight to the repair loop.
+
 ## [0.2.0] — 2026-12-26
 
 Scaling release: parallel multi-file writer, six new blueprints, three analysis engines, four new tools (28 total).

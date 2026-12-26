@@ -22,6 +22,10 @@ const PW = require(path.join(ROOT, 'src', 'parwriter.cjs'));
 const DG = require(path.join(ROOT, 'src', 'depgraph.cjs'));
 const CM = require(path.join(ROOT, 'src', 'codemetrics.cjs'));
 const SV = require(path.join(ROOT, 'src', 'semver.cjs'));
+const LLM = require(path.join(ROOT, 'src', 'llm.cjs'));
+const TA = require(path.join(ROOT, 'src', 'autotune.cjs'));
+const EX = require(path.join(ROOT, 'src', 'extract.cjs'));
+const MB = require(path.join(ROOT, 'src', 'megabuild.cjs'));
 const REG = require(path.join(ROOT, 'src', 'registry.cjs'));
 const SERVER = require(path.join(ROOT, 'src', 'server.cjs'));
 
@@ -371,13 +375,50 @@ async function main() {
     eq(SV.maxSatisfying(['1.0.0', '1.4.0', '2.0.0'], '^1.0.0'), '1.4.0');
   });
 
+  /* ------------------------------------------------------------ AI engine (pure parts, no network) */
+  group('ai engine');
+  record('llm: config resolution + secret masking + loose JSON parsing', () => {
+    const c = LLM.resolveConfig({}, { NVIDIA_API_KEY: 'nv-test-key-000011112222' });
+    eq(c.provider, 'nvidia'); eq(c.disableThinking, true); eq(c.model, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
+    ok(c.fallbackModels.length >= 2); eq(LLM.maskSecret('nv-test-key-000011112222'), '••••2222');
+    deep(LLM.parseJsonLoose('x {"a":1,"b":[2]} y').value, { a: 1, b: [2] });
+    eq(LLM.parseJsonLoose('nope').ok, false);
+    throws(() => LLM.resolveConfig({}, {}), /no AI provider configured/);
+  });
+  record('autotune: evaluate decides workers for healthy, saturated and rate-limited probes', () => {
+    const single = { concurrency: 1, ok: 1, failed: 0, tokPerSec: 50 };
+    const extrap = TA.evaluate([single, { concurrency: 4, ok: 4, failed: 0, tokPerSec: 190 }, { concurrency: 8, ok: 8, failed: 0, tokPerSec: 340 }], { minWorkers: 1, maxWorkers: 16 });
+    eq(extrap.recommendedWorkers, 16); eq(extrap.saturated, false); ok(extrap.estParallelSpeedup > 5);
+    const sat = TA.evaluate([single, { concurrency: 4, ok: 4, failed: 0, tokPerSec: 180 }, { concurrency: 8, ok: 8, failed: 0, tokPerSec: 185 }], { minWorkers: 1, maxWorkers: 16 });
+    eq(sat.recommendedWorkers, 4); eq(sat.saturated, true);
+    const rl = TA.evaluate([single, { concurrency: 4, ok: 2, failed: 2, tokPerSec: 80, rateLimited: true }], { minWorkers: 1, maxWorkers: 16 });
+    eq(rl.recommendedWorkers, 2); eq(rl.rateLimited, true);
+  });
+  record('extract: fences, labelled multifile blocks, JSON file maps, cut-off detection', () => {
+    const s = EX.extractSingle('intro\n```js\nexport const a = 1;\n```\nbye', { language: 'javascript' });
+    eq(s.content, 'export const a = 1;\n');
+    const m = EX.extractFiles('### FILE: src/a.js\n```js\nexport const a = 1;\n```\n### FILE: src/b.js\n```js\nexport const b = 2;\n```');
+    eq(m.kind, 'multifile'); eq(m.files.length, 2); eq(m.files[1].path, 'src/b.js');
+    const j = EX.extractFiles('{"files":{"src/c.js":"export const c = 3;"}}');
+    eq(j.kind, 'json'); eq(j.files[0].path, 'src/c.js');
+    eq(EX.looksIncomplete('```js\nexport function f() {\n  return 1;\n', 'length'), true);
+    eq(EX.looksIncomplete('```js\nexport function f() {\n  return 1;\n}\n```\n', 'stop'), false);
+  });
+  record('megabuild: manifest normalization + wave sorting + cycle detection', () => {
+    const m = MB.normalizeManifest([{ path: 'a.js', prompt: 'a' }, { path: 'b.js', prompt: 'b', deps: ['a.js'] }, { path: 'c.js', prompt: 'c', deps: ['a.js'] }]);
+    eq(m.tasks.length, 3);
+    const w = MB.waveSort(m.tasks);
+    deep(w.map((x) => x.map((t) => t.path)), [['a.js'], ['b.js', 'c.js']]);
+    throws(() => MB.waveSort([{ path: 'x.js', deps: ['y.js'] }, { path: 'y.js', deps: ['x.js'] }]), /cycle|unknown dependency/i);
+  });
+
   /* ------------------------------------------------------------ registry */
   group('registry');
   record('all tools listed with cf_ prefix and object schemas', () => {
-    const tools = REG.listTools(); eq(tools.length, 28); ok(tools.every((t) => t.name.startsWith('cf_') && t.inputSchema.type === 'object'));
+    const tools = REG.listTools(); eq(tools.length, 32); ok(tools.every((t) => t.name.startsWith('cf_') && t.inputSchema.type === 'object'));
   });
   record('cf_info / cf_doctor / cf_blueprints', async () => {
-    const info = await REG.callTool('cf_info', {}); eq(info.name, 'codeforge'); eq(info.tools, 28);
+    const info = await REG.callTool('cf_info', {}); eq(info.name, 'codeforge'); eq(info.tools, 32);
     const doc = await REG.callTool('cf_doctor', { root: process.cwd() }); eq(doc.ok, true);
     const bps = await REG.callTool('cf_blueprints', {}); eq(bps.count, 13);
   });
@@ -429,7 +470,7 @@ async function main() {
     const init = await SERVER.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } });
     eq(init.result.serverInfo.name, 'codeforge'); eq(init.result.protocolVersion, '2025-06-18');
     const list = await SERVER.handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-    eq(list.result.tools.length, 28);
+    eq(list.result.tools.length, 32);
     eq(await SERVER.handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     const ping = await SERVER.handleMessage({ jsonrpc: '2.0', id: 3, method: 'ping' }); deep(ping.result, {});
     const badMethod = await SERVER.handleMessage({ jsonrpc: '2.0', id: 4, method: 'x/y' }); eq(badMethod.error.code, -32601);

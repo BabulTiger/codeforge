@@ -17,6 +17,9 @@ const PL = require('../src/planner.cjs');
 const SP = require('../src/splitter.cjs');
 const MT = require('../src/metrics.cjs');
 const BP = require('../src/blueprints/index.cjs');
+const AIGEN = require('../src/aigen.cjs');
+const MB = require('../src/megabuild.cjs');
+const LLM = require('../src/llm.cjs');
 const SERVER = require('../src/server.cjs');
 
 const HELP = `codeforge v${REG.VERSION} — hyper-parallel code generation engine
@@ -37,6 +40,10 @@ Usage:
   codeforge depgraph [--json]                       Module dependency graph (cycles, orphans, topo order)
   codeforge codemetrics [--json] [--top N]          LOC / functions / complexity / TODOs per file + totals
   codeforge semver parse|compare|bump|satisfies <version> [other]
+  codeforge ai providers                            Show AI providers + the auto-detected one
+  codeforge ai probe [--max-workers 16] [--force]   Speed probe: tok/s, scaling, recommended workers
+  codeforge ai generate <manifest.json> [--workers N] [--root dir]   Parallel AI file generation (auto-tune)
+  codeforge ai build <manifest.json> [--workers N] [--root dir]      Full project build: waves, verify, self-fix
   codeforge verify [cmd...]                         Syntax + commands → proof record
   codeforge state | resume | metrics [--lines N] | schedule [--concurrency N]
 `;
@@ -130,6 +137,61 @@ async function main() {
       if (op === 'satisfies') { const r = await REG.callTool('cf_semver', { op: 'satisfies', version: a, range: b }); console.log(String(r.satisfies)); return r.satisfies ? 0 : 1; }
       if (op === 'parse') { print(await REG.callTool('cf_semver', { op: 'parse', version: a })); return 0; }
       throw new Error('usage: codeforge semver parse|compare|bump|satisfies <version> [other]');
+    }
+    case 'ai': {
+      const sub = pos[0] || 'providers';
+      const subArgs = pos.slice(1);
+      const eventLine = (e) => {
+        if (e.type === 'tune') console.log(`[tune] workers=${e.recommendedWorkers} single=${e.singleTokPerSec ?? '?'} tok/s est=${e.estLinesPerSec ?? '?'} lines/s est=${e.estParallelSpeedup ?? '?'}x cached=${!!e.cached} (${e.probeMs || 0} ms)`);
+        else if (e.type === 'start') console.log(`[start] ${e.path}${e.targetLines ? ` (~${e.targetLines} lines)` : ''}`);
+        else if (e.type === 'done') console.log(`[done]  ${e.path} · ${e.lines} lines · ${(e.ms / 1000).toFixed(1)}s · calls=${e.calls} repairs=${e.repairs} cont=${e.continuations} · ${e.model}`);
+        else if (e.type === 'repair') console.log(`[repair] ${e.path} round ${e.round}: ${String(e.error).slice(0, 110)}`);
+        else if (e.type === 'continue') console.log(`[continue] ${e.path} #${e.continuation} (${e.linesSoFar} lines so far)`);
+        else if (e.type === 'fail' || e.type === 'aborted') console.log(`[${e.type}] ${e.path}: ${e.error}`);
+        else if (e.type === 'megabuild:wave') console.log(`[wave ${e.wave}/${e.waves}] ${e.tasks.join(', ')}`);
+        else if (e.type === 'megabuild:verify') console.log(`[verify] ${e.ok ? 'PASS' : 'FAIL'} ${e.checks.map((c) => (c.ok ? '+' : '-') + c.name).join(' ')}`);
+        else if (e.type === 'megabuild:fix') console.log(`[fix] round ${e.round}`);
+        else if (e.type === 'probe') console.log(`[probe] ${e.phase}${e.concurrency ? ' c' + e.concurrency : ''} ${e.tokPerSec} tok/s${e.ok !== undefined ? ` · ${e.ok}/${e.concurrency} ok` : ''}`);
+      };
+      if (sub === 'providers') {
+        const r = await REG.callTool('cf_ai_providers', {});
+        console.log(`detected: ${r.detected || '(none)'}`);
+        for (const p of r.providers) console.log(`  ${p.configured ? 'OK ' : '   '} ${p.provider.padEnd(11)} ${p.baseUrl || '-'}  model=${p.defaultModel || '-'}  key=${p.envKey || (p.keyPresent ? 'yes' : '-')}`);
+        return 0;
+      }
+      if (sub === 'probe') {
+        const r = await REG.callTool('cf_ai_probe', { root, maxWorkers: Number(flags['max-workers']) || undefined, sampleTokens: Number(flags.tokens) || undefined, force: !!flags.force, provider: typeof flags.provider === 'string' ? flags.provider : undefined, model: typeof flags.model === 'string' ? flags.model : undefined });
+        console.log(r.summary || JSON.stringify(r));
+        for (const l of r.levels || []) console.log(`  c${l.concurrency}: ${l.tokPerSec} tok/s · ok ${l.ok}/${l.concurrency} · ${l.wallMs} ms · ${l.tokens} tokens${l.rateLimited ? ' · RATE LIMITED' : ''}`);
+        if (r.ok) console.log(`  → workers=${r.recommendedWorkers} · est ${r.estLinesPerSec} lines/s · est ${r.estParallelSpeedup}x parallel · 100k lines ≈ ${r.normalAgent.est100kMinutesWithPool} min`);
+        return r.ok ? 0 : 1;
+      }
+      if (sub === 'generate' || sub === 'build') {
+        const file = subArgs[0]; if (!file) throw new Error(`usage: codeforge ai ${sub} <manifest.json> [--workers N] [--root dir]`);
+        const manifest = JSON.parse(fs.readFileSync(path.resolve(String(file)), 'utf8'));
+        const workers = flags.workers === undefined || flags.workers === 'auto' ? undefined : Number(flags.workers);
+        const common = {
+          root, maxWorkers: Number(flags['max-workers']) || undefined, forceProbe: !!flags.force,
+          maxRepair: flags['max-repair'] !== undefined ? Number(flags['max-repair']) : undefined,
+          provider: typeof flags.provider === 'string' ? flags.provider : undefined, model: typeof flags.model === 'string' ? flags.model : undefined,
+          maxOutputTokens: Number(flags['max-output']) || undefined, timeoutMs: Number(flags['timeout-ms']) || undefined,
+          onEvent: eventLine,
+        };
+        if (sub === 'generate') {
+          const r = await AIGEN.generateFiles(root, manifest.tasks || manifest, { ...common, concurrency: workers, baseContext: manifest.context || '' });
+          console.log(`\nAI generate: ${r.done}/${r.total} done · ${r.skipped} skipped · ${r.failed} failed · ${r.lines} lines · ${r.calls} calls · ${r.tokensOut} out-tokens · ${r.workers} workers · ${(r.wallMs / 1000).toFixed(1)}s · ${r.linesPerSec} lines/s · parallelism ${r.effectiveParallelism}x`);
+          if (r.tune) console.log(`  tune: workers=${r.tune.recommendedWorkers} single=${r.tune.singleTokPerSec} tok/s est=${r.tune.estLinesPerSec} lines/s cached=${r.tune.cached}`);
+          return r.ok ? 0 : 1;
+        }
+        const report = await MB.runMegaBuild(root, manifest, { ...common, workers });
+        const m = report.metrics;
+        console.log(`\nMEGA BUILD ${report.name}: ${report.status} · ${m.filesDone}/${report.tasks} files · ${m.lines} lines · ${(m.wallMs / 1000).toFixed(1)}s · ${m.linesPerSec} lines/s · parallel ${m.effectiveParallelism}x · vs normal agent est ${m.normalAgent.speedupVsNormal}x`);
+        if (report.tune) console.log(`  tune: workers=${report.tune.recommendedWorkers} single=${report.tune.singleTokPerSec} tok/s est=${report.tune.estLinesPerSec} lines/s cached=${report.tune.cached}`);
+        if (report.verification) for (const c of report.verification.checks) console.log(`  ${c.ok ? 'PASS' : 'FAIL'} ${c.name}`);
+        console.log(`  report: ${path.join(root, '.forge', 'megabuild-report.json')}`);
+        return report.status === 'PASS' ? 0 : 1;
+      }
+      throw new Error('usage: codeforge ai providers|probe|generate|build ...');
     }
     case 'verify': { const r = await REG.callTool('cf_verify', { root, commands: pos.length ? pos : undefined, task: typeof flags.task === 'string' ? flags.task : undefined }); console.log(`${r.verdict} — ${r.summary} (${r.ms} ms)`); for (const c of r.checks) console.log(`  ${c.ok ? 'PASS' : 'FAIL'} ${c.name}`); return r.verdict === 'PASS' ? 0 : 1; }
     case 'state': print(await REG.callTool('cf_state', { root })); return 0;

@@ -86,10 +86,14 @@ Add it to your MCP client config:
 
 Tools are prefixed `cf_*` and take an optional `root` (workspace directory; state is kept in `<root>/.forge/`). The server answers `initialize`, `ping`, `tools/list`, `tools/call` (plus empty `resources/list` and `prompts/list`). Tool errors come back as `isError: true` results, never as a crash. `node src/server.cjs --selftest` runs 11 protocol checks.
 
-## The 28 tools
+## The 32 tools
 
 | Tool | What it does |
 | --- | --- |
+| `cf_ai_build` | **full-project AI build**: dependency waves → parallel AI workers → syntax+command verification → AI fix rounds on failures → proof + report with speedup metrics (auto-tunes workers when omitted) |
+| `cf_ai_generate` | parallel AI file generation: 3,000+ line files via continuation loop, syntax verify, self-repair, crash-safe resume, auto-tune |
+| `cf_ai_probe` | few-second speed probe (1 + 4 + 8 parallel tiny requests): measured tok/s, scaling, 429 detection → recommended workers |
+| `cf_ai_providers` | list AI providers + which one is auto-detected (env key names only, never secrets) |
 | `cf_write_parallel` | **write many files at once in parallel** — async worker pool, per-file chunk assembly (≤ maxChunkLines, up to 5000), sha256 + line verify, atomic rename, one batched state save |
 | `cf_depgraph` | module dependency graph (JS/TS, Python, Go): edges, external packages, cycles, topological order, orphans, unresolved |
 | `cf_codemetrics` | code quality metrics: lines/code/comment/blank, functions, classes, complexity (decision points + per-function), TODOs, long lines |
@@ -225,14 +229,14 @@ Top terms by article coverage: HTTP (80%), HTML (72.4%), programming language (3
 
 | Gate | Command | Result (this repo) |
 | --- | --- | --- |
-| Engine assertions | `node scripts/selftest.cjs` | **62/62 PASS** |
-| Unit/integration tests | `node scripts/run-tests.cjs` (`npm test`) | **81 tests / 81 pass / 0 fail** in 7 files |
+| Engine assertions | `node scripts/selftest.cjs` | **66/66 PASS** |
+| Unit/integration tests | `node scripts/run-tests.cjs` (`npm test`) | **107 tests / 107 pass / 0 fail** in 10 files |
 | MCP protocol | `node src/server.cjs --selftest` | **11/11 PASS** |
-| Full verification | `node scripts/verify-all.cjs` | **6/6 PASS** — selftest, test suite, protocol, blueprint sweep (13 blueprints · 179 files · 4,601 lines · 0 placeholders), 28/28 tool sweep, line gate |
+| Full verification | `node scripts/verify-all.cjs` | **6/6 PASS** — selftest, test suite, protocol, blueprint sweep (13 blueprints · 179 files · 4,601 lines · 0 placeholders), 32/32 tool sweep (AI tools exercised against an in-process mock provider), line gate |
 | Bench | `node bench/bench.cjs` | measured table above |
 | Parallel bench | `node bench/bench-parallel.cjs` | 100,000 lines / 200 files / 8 workers → **805 ms (124,224 lines/s)**; 3,000-line file 17 ms |
 
-Test files: `util-splitter` (12), `state-writer` (13), `planner-verifier` (15), `scheduler-metrics` (14), `blueprints` (8 — includes writing a generated express project and running its own `node --test`, writing cli-tool and executing the generated CLI, `node --check` on every generated JS file), `parallel-engines` (14 — parallel writer incl. 3,000-line chunked assembly, dependency graph fixtures, code metrics, semver ranges), `server-cli` (5 — real MCP session over stdio with `initialize`, `tools/list`, `tools/call`, parse errors, chunked session over protocol, plus every CLI command incl. parallel/depgraph/codemetrics/semver).
+Test files: `util-splitter` (12), `state-writer` (13), `planner-verifier` (15), `scheduler-metrics` (14), `blueprints` (8), `parallel-engines` (14), `llm.autotune` (12 — retries/fallback/timeouts/JSON/safety, probe healthy/rate-limited/saturated/failure, cache), `aigen` (7 — parallel generation, self-repair, continuation assembly, resume/crashed-task retry, auto-tune integration, prompt contract), `megabuild` (6 — waves, proof+report, AI fix pass, honest FAIL, auto-tune, MCP tools with mock provider), `server-cli` (6 — real MCP session over stdio, every CLI command incl. `ai providers`). Mock provider for offline AI tests: `test/helpers/mock-llm.cjs` (local OpenAI-compatible HTTP server).
 
 CI (`.github/workflows/ci.yml`): Ubuntu + Windows × Node 20, 22, 24 → selftest, tests, protocol selftest, verify-all, bench.
 
@@ -251,7 +255,20 @@ research/        build-urls.cjs · wiki-bulk-fetch.cjs · make-stats.cjs · REPO
 
 ## Roadmap & honest status
 
-**v0.2.0 is a working, verified engine** — 28 MCP tools, 13 blueprints (179 generated files, 4,601 generated lines), 81 tests, 62 selftest assertions, 6/6 verify-all gates, measured benchmarks (incl. 100,000 lines written in parallel in 805 ms), research corpus report, **9,971 lines (8,495 code) in 44 files** (measured by `node scripts/linecount.cjs`).
+**v0.3.0 is a working, verified engine** — 32 MCP tools, 13 blueprints (179 generated files, 4,601 generated lines), 107 tests, 66 selftest assertions, 6/6 verify-all gates, measured benchmarks, research corpus report, **12,389 lines (10,586 code) in 54 files** (measured by `node scripts/linecount.cjs`).
+
+### Parallel AI code-generation engine (v0.3.0) — real LLM workers, self-healing, auto-tuned
+
+`cf_ai_build` / `cf_ai_generate` run a **pool of real LLM workers** against a manifest of files:
+
+- **Auto-tune at start** (when `workers` is omitted): 1 single request + parallel bursts of 4 and 8 (tiny 64-token code answers, a few seconds) → measured single-stream tok/s, aggregate scaling, 429/saturation detection → `recommendedWorkers` (up to 16, rate-limit safe, cached 30 min). No manual tuning.
+- **Big files in one go**: `maxOutputTokens` up to 16,000; when an answer is cut off (`finish_reason=length` or open code fence) a **continuation loop** asks "continue from where you stopped" and stitches the parts (up to 8 continuations) until the file is complete.
+- **Self-check + self-repair**: every written file is syntax-verified (JS CJS `vm.Script` + ESM stdin check, JSON, Python; balanced-brace gate for TS/TSX/Vue/Svelte/Go/Rust); failures go back to the model as a repair prompt with the error + previous code (up to `maxRepair` rounds). After the whole build, optional verify commands (`node --test`, …) run; failures trigger an **AI fix pass** returning labelled multi-file corrections (`### FILE: path`), re-verified (up to `maxFixRounds`).
+- **Crash/disconnect safe**: `.forge/aigen-state.json` updated atomically after every task; resume skips `done`+hash-matching files with 0 model calls, retries crashed `running` tasks, and every file goes through the chunked crash-safe writer.
+- **Providers**: nvidia (default with `NVIDIA_API_KEY`, thinking-off via `chat_template_kwargs`, model fallback chain), openrouter, openai, deepseek, groq, ollama, lmstudio, custom OpenAI-compatible — all by env config, keys never returned by tools.
+- **CLI**: `codeforge ai probe | generate manifest.json | build manifest.json`.
+
+Full details, manifest format and metric definitions: [`docs/AI-ENGINE.md`](docs/AI-ENGINE.md).
 
 ### Parallel engine (v0.2.0) — the "3,000+ lines per file, many files at once" answer
 

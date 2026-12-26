@@ -62,7 +62,7 @@ test('mcp server: full JSON-RPC session over stdio (initialize â†’ tools/list â†
 
   const tools = await srv.request(3, 'tools/list');
   const names = tools.result.tools.map((x) => x.name);
-  assert.equal(names.length, 28);
+  assert.equal(names.length, 32);
   assert.ok(names.every((n) => n.startsWith('cf_')));
   for (const want of ['cf_plan', 'cf_write', 'cf_write_begin', 'cf_write_chunk', 'cf_blueprint', 'cf_verify', 'cf_schedule', 'cf_resume', 'cf_split', 'cf_syntax', 'cf_proofs', 'cf_metrics']) assert.ok(names.includes(want), `missing tool ${want}`);
   for (const tool of tools.result.tools) assert.equal(tool.inputSchema.type, 'object');
@@ -70,7 +70,7 @@ test('mcp server: full JSON-RPC session over stdio (initialize â†’ tools/list â†
   const info = await srv.request(4, 'tools/call', { name: 'cf_info', arguments: {} });
   const infoData = JSON.parse(info.result.content[0].text);
   assert.equal(infoData.name, 'codeforge');
-  assert.equal(infoData.version, '0.2.0');
+  assert.equal(infoData.version, '0.3.0');
   assert.equal(infoData.tools, names.length);
   assert.equal(infoData.blueprints.length, 13);
   assert.equal(info.result.isError, false);
@@ -149,7 +149,7 @@ test('cli: tools, call, blueprints, blueprints --write and plan', (t) => {
   const tools = cli(['tools']);
   assert.equal(tools.status, 0, tools.stderr);
   assert.match(tools.stdout, /cf_plan/);
-  assert.match(tools.stdout, /28 tools/);
+  assert.match(tools.stdout, /32 tools/);
 
   const call = cli(['call', 'cf_info']);
   assert.equal(call.status, 0, call.stderr);
@@ -250,9 +250,19 @@ test('cli: write, split, verify, state, resume, metrics, schedule, doctor, selft
 
   const help = cli(['--help']);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /codeforge v0\.2\.0/);
+  assert.match(help.stdout, /codeforge v0\.3\.0/);
   const version = cli(['--version']);
-  assert.equal(version.stdout.trim(), '0.2.0');
+  assert.equal(version.stdout.trim(), '0.3.0');
+});
+
+test('cli: ai providers lists providers and reports the auto-detected one (no network)', () => {
+  const r = cli(['ai', 'providers']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /detected: /);
+  assert.match(r.stdout, /nvidia/);
+  assert.match(r.stdout, /openai/);
+  const bad = cli(['ai', 'nope']);
+  assert.notEqual(bad.status, 0);
 });
 
 test('cli: parallel write, depgraph, codemetrics and semver commands', (t) => {
