@@ -209,7 +209,9 @@ async function main() {
     const okJson = VF.syntaxCheck(root, 'ok.json');
     const badJson = VF.syntaxCheck(root, 'bad.json');
     eq(okJs.ok, true, `ok.js → ${JSON.stringify(okJs)}`);
-    eq(badJs.ok, false, `bad.js → ${JSON.stringify(badJs)} · shell node ${JSON.stringify(U.runCommand('node --version', { timeoutMs: 10000 }).stdout.trim())} · process ${process.version}`);
+    const badAbs = U.safeJoin(root, 'bad.js');
+    const probe = U.runCommand(`node --check "${badAbs.replace(/"/g, '\\"')}"`, { timeoutMs: 20000 });
+    eq(badJs.ok, false, `bad.js → ${JSON.stringify(badJs)} · probe ${JSON.stringify(probe)} · content ${JSON.stringify(U.readText(badAbs))} · shell node ${JSON.stringify(U.runCommand('node --version', { timeoutMs: 10000 }).stdout.trim())} · process ${process.version}`);
     eq(okJson.ok, true, `ok.json → ${JSON.stringify(okJson)}`);
     eq(badJson.ok, false, `bad.json → ${JSON.stringify(badJson)}`);
     eq(VF.syntaxCheck(root, 'readme.md').kind, 'skipped', 'readme.md should be skipped');
