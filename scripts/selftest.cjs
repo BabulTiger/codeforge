@@ -36,6 +36,7 @@ function tmp(prefix = 'cf-selftest-') { const d = fs.mkdtempSync(path.join(os.tm
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
+  if (!process.argv.includes('--json')) console.log(`codeforge selftest · node ${process.version} · ${process.platform} · ${process.cwd()}`);
   /* ------------------------------------------------------------ util */
   group('util');
   record('sha256 is stable 64-hex', () => { eq(U.sha256('abc').length, 64); eq(U.sha256('abc'), U.sha256('abc')); });
@@ -203,8 +204,16 @@ async function main() {
   group('verifier');
   record('syntaxCheck JS / JSON / skip', () => {
     const root = tmp(); fs.writeFileSync(path.join(root, 'ok.js'), 'export const a = 1;\n'); fs.writeFileSync(path.join(root, 'bad.js'), 'export const = ;\n'); fs.writeFileSync(path.join(root, 'ok.json'), '{"a":1}'); fs.writeFileSync(path.join(root, 'bad.json'), '{oops'); fs.writeFileSync(path.join(root, 'readme.md'), '# x');
-    eq(VF.syntaxCheck(root, 'ok.js').ok, true); eq(VF.syntaxCheck(root, 'bad.js').ok, false); eq(VF.syntaxCheck(root, 'ok.json').ok, true); eq(VF.syntaxCheck(root, 'bad.json').ok, false); eq(VF.syntaxCheck(root, 'readme.md').kind, 'skipped');
-    eq(VF.syntaxCheckMany(root, ['ok.js', 'bad.js']).failed.length, 1);
+    const okJs = VF.syntaxCheck(root, 'ok.js');
+    const badJs = VF.syntaxCheck(root, 'bad.js');
+    const okJson = VF.syntaxCheck(root, 'ok.json');
+    const badJson = VF.syntaxCheck(root, 'bad.json');
+    eq(okJs.ok, true, `ok.js → ${JSON.stringify(okJs)}`);
+    eq(badJs.ok, false, `bad.js → ${JSON.stringify(badJs)} · shell node ${JSON.stringify(U.runCommand('node --version', { timeoutMs: 10000 }).stdout.trim())} · process ${process.version}`);
+    eq(okJson.ok, true, `ok.json → ${JSON.stringify(okJson)}`);
+    eq(badJson.ok, false, `bad.json → ${JSON.stringify(badJson)}`);
+    eq(VF.syntaxCheck(root, 'readme.md').kind, 'skipped', 'readme.md should be skipped');
+    eq(VF.syntaxCheckMany(root, ['ok.js', 'bad.js']).failed.length, 1, 'syntaxCheckMany failed count');
   });
   record('parseTestOutput across runners', () => {
     deep(VF.parseTestOutput('ℹ tests 9\nℹ pass 9\nℹ fail 0\n'), { runner: 'node:test', tests: 9, pass: 9, fail: 0 });
