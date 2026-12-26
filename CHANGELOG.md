@@ -2,6 +2,23 @@
 
 All notable changes to codeforge are documented here. Format follows Keep a Changelog; versions use SemVer.
 
+## [0.3.1] — 2026-12-26
+
+Proof-hardening release after running the AI engine end-to-end on real NVIDIA models (ledgerkit 12-file project + codeforge's own modules).
+
+### Fixed
+- `megabuild.runMegaBuild` probes once per build (auto-tune worker count reused by every wave — no per-wave re-probing with `forceProbe`); `--max-fix` CLI flag wired to `maxFixRounds`.
+- `fixPass` keeps `.forge/aigen-state.json` hashes in sync with files changed by a fix round (`AIGEN.saveGenState` exported) — a resume no longer regenerates a fixed file from its pre-fix hash.
+- `fixPass` `fixRounds.push` crash on an unlabelled repair reply (`fix.fixRounds.push` undefined) removed.
+- Normal-agent speedup is not computed on resume/verify-only runs (`speedupVsNormal: null`, explicit note) — no misleading 0.x numbers.
+
+### Added
+- **Function-level fix targeting**: `targetedFiles()` maps the identifiers called in failing assertion lines to the manifest source file that exports them (ESM + CommonJS exports), with scoring; failing assertion source lines (`failingAssertionContext`) are injected into the fix prompt.
+- **Focused single-file repair**: when the failing assertion maps to an implementation file, the fix pass asks one small single-file repair prompt per top-scored target (plus generic labelled multi-file repair otherwise, with import-closure files editable).
+- **Syntax gate + revert** in `writeFixed()`: a fix that leaves a file syntactically invalid is reverted to its previous content and rejected (`fix rejected (syntax)`), never left on disk.
+- `demos/ledgerkit.manifest.json` (12 files, 4 waves, contracts; real double-entry accounting library) and `demos/self-tests.manifest.json` (AI-written node:test suites for codeforge's own semver/metrics/extract/codemetrics modules).
+- `test/generated-*.test.cjs` — 30 AI-generated tests (written by `codeforge ai build demos/self-tests.manifest.json` and repaired by its fix round), now part of the suite: 138 tests total.
+
 ## [0.3.0] — 2026-12-26
 
 Parallel AI code-generation engine: real LLM workers write big files in parallel, check and repair themselves, resume after crashes, and auto-tune their worker count from a few-second speed probe.

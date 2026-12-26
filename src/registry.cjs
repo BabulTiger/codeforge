@@ -23,7 +23,7 @@ const CM = require('./codemetrics.cjs');
 const SV = require('./semver.cjs');
 const BP = require('./blueprints/index.cjs');
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const TOOLS = [];
 function tool(name, description, inputSchema, handler) { TOOLS.push({ name, description, inputSchema, handler }); }
 const S = (props = {}, required = [], extra = {}) => ({ type: 'object', properties: props, required, additionalProperties: false, ...extra });

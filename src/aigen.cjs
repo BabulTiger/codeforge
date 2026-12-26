@@ -341,4 +341,4 @@ async function generateFiles(root, tasks, opts = {}) {
   return summary;
 }
 
-module.exports = { STATE_FILE, SYSTEM_PROMPT, extLanguage, fenceLang, tokensForLines, buildTaskPrompt, joinContinuation, lightBalanceOk, verifyWritten, loadGenState, statePath, generateFiles };
+module.exports = { STATE_FILE, SYSTEM_PROMPT, extLanguage, fenceLang, tokensForLines, buildTaskPrompt, joinContinuation, lightBalanceOk, verifyWritten, loadGenState, saveGenState, statePath, generateFiles };

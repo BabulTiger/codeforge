@@ -1,0 +1,40 @@
+{
+  "name": "codeforge-self-tests",
+  "description": "Self-use: the parallel AI engine writes real node:test suites for codeforge's own modules (CommonJS .cjs, zero dependencies).",
+  "context": "codeforge is a zero-dependency CommonJS Node.js project (files use .cjs and require()). Tests use node:test: const test = require('node:test'); const assert = require('node:assert/strict'); and import modules with relative requires like require('../src/semver.cjs'). Every file you write is a test file that MUST pass against the real module — base assertions ONLY on the exact contract given below. No console output in tests. No external dependencies.",
+  "tasks": [
+    {
+      "path": "test/generated-semver.test.cjs",
+      "prompt": "node:test suite for src/semver.cjs (SemVer 2.0 utilities). Write at least 8 focused test() cases covering parse/valid, compare, bump, satisfies and sorting exactly as specified in the contract.",
+      "targetLines": 100,
+      "deps": [],
+      "contract": "const SV = require('../src/semver.cjs'). API + exact expectations: SV.valid('v1.2.3') === '1.2.3'; SV.valid('1.2') === null; SV.parse('1.2.3-beta.1+build.5') deep-equals {major:1, minor:2, patch:3, prerelease:['beta',1], build:['build','5'], raw:'1.2.3-beta.1+build.5'}; SV.parse('nope') === null; SV.compare('1.2.3','1.10.0') === -1; SV.compare('2.0.0','1.9.9') === 1; SV.compare('1.0.0-alpha','1.0.0') === -1; SV.compare('1.0.0-1','1.0.0-alpha') === -1; SV.bump('1.2.3','major') === '2.0.0'; SV.bump('1.2.3','minor') === '1.3.0'; SV.bump('1.2.3','patch') === '1.2.4'; SV.bump('1.2.3','premajor') === '2.0.0-beta.1'; SV.bump('1.2.3-beta.1','prerelease') === '1.2.3-beta.2'; SV.satisfies('1.5.0','^1.2.0') === true; SV.satisfies('2.0.0','^1.2.0') === false; SV.satisfies('0.2.5','^0.2.3') === true; SV.satisfies('0.3.0','^0.2.3') === false; SV.satisfies('1.2.9','~1.2.3') === true; SV.satisfies('1.3.0','~1.2.3') === false; SV.satisfies('3.0.0','*') === true; SV.satisfies('1.5.0','>=1.2.0 <2.0.0') === true; SV.satisfies('2.0.0','>=1.2.0 <2.0.0') === false; SV.satisfies('2.5.0','^1.0.0 || ^2.0.0') === true; SV.maxSatisfying(['1.0.0','1.4.0','2.0.0'],'^1.0.0') === '1.4.0'; SV.maxSatisfying(['1.0.0'],'>2.0.0') === null; SV.sortVersions(['1.10.0','1.2.0','0.9.9']) deep-equals ['0.9.9','1.2.0','1.10.0']."
+    },
+    {
+      "path": "test/generated-metrics.test.cjs",
+      "prompt": "node:test suite for src/metrics.cjs (throughput + projection helpers). Cover formatDuration, estimateTokens, throughput, projectBulkWrite and bar with the exact expectations in the contract.",
+      "targetLines": 80,
+      "deps": [],
+      "contract": "const MT = require('../src/metrics.cjs'). Exact expectations: MT.formatDuration(0) === '0 ms'; MT.formatDuration(500) === '500 ms'; MT.formatDuration(1500) === '1.5 s'; MT.formatDuration(60000) === '1m 0s'; MT.formatDuration(1375000) === '22m 55s'; MT.formatDuration(7200000) === '2.00 h'; MT.estimateTokens('abcdefgh') === 2; MT.estimateTokens('') === 0; const t = MT.throughput({lines:1000, chunks:2, ms:2000, workers:2}) → t.linesPerSec === 500, t.linesPerMin === 30000, t.chunksPerMin === 60, t.perWorkerLinesPerSec === 250; const p = MT.projectBulkWrite({totalLines:100000, maxLines:500, concurrency:8, secondsPerChunk:45}) → p.chunks === 200, p.workers === 8, p.waves === 25, p.wallSeconds === 1375, p.wallHuman === '22m 55s', p.sequentialSeconds === 11000, p.speedup === 8, p.effectiveLinesPerSec === 72.7; MT.bar(5,10,10) === '█████░░░░░'; MT.bar(20,10,4) === '████'; MT.bar(5,0,4) === '░░░░'."
+    },
+    {
+      "path": "test/generated-extract.test.cjs",
+      "prompt": "node:test suite for src/extract.cjs (model output → files, cut-off detection, continuation helpers). Cover extractSingle, extractFiles (fenced, labelled multifile, JSON map), stripFence, looksIncomplete, braceBalance and continuePrompt.",
+      "targetLines": 90,
+      "deps": [],
+      "contract": "const EX = require('../src/extract.cjs'). Exact expectations: EX.extractSingle('intro\\n```js\\nexport const a = 1;\\n```\\nbye', {language:'javascript'}).content === 'export const a = 1;\\n'; EX.extractSingle('just plain text', {}) returns content 'just plain text\\n' (a trailing newline is always ensured); EX.extractFiles('### FILE: src/a.js\\n```js\\nexport const a = 1;\\n```\\n### FILE: src/b.js\\n```js\\nexport const b = 2;\\n```') → kind 'multifile', files.length 2, files[0].path 'src/a.js', files[0].content 'export const a = 1;\\n', files[1].path 'src/b.js'; EX.extractFiles('{\"files\":{\"src/c.js\":\"export const c = 3;\"}}') → kind 'json', files[0].path 'src/c.js', files[0].content 'export const c = 3;'; EX.stripFence('```js\\nconst a = 1;\\n```') === 'const a = 1;'; EX.looksIncomplete('```js\\nexport function f() {\\n  return 1;\\n', 'length') === true; EX.looksIncomplete('```js\\nexport function f() {\\n  return 1;\\n}\\n```\\n', 'stop') === false; EX.looksIncomplete('', 'stop') === true; EX.braceBalance('const a = { b: 1 };') has braces 0, parens 0, brackets 0; EX.braceBalance('function f() { if (x) {').braces === 2; EX.continuePrompt('line one\\nline two', { path: 'src/x.js' }) is a string that includes 'Continue the file' and 'src/x.js'."
+    },
+    {
+      "path": "test/generated-codemetrics.test.cjs",
+      "prompt": "node:test suite for src/codemetrics.cjs (LOC / functions / decision-point complexity / TODOs). Cover analyzeText and languageFromExt with the exact expectations in the contract.",
+      "targetLines": 80,
+      "deps": [],
+      "contract": "const CM = require('../src/codemetrics.cjs'). Exact expectations: CM.languageFromExt('x.py') === 'python'; CM.languageFromExt('x.tsx') === 'typescript'; CM.languageFromExt('x.cjs') === 'javascript'; CM.languageFromExt('x.unknown') === 'text'; const m = CM.analyzeText('export function f(x) {\\n  if (x) {\\n    return 1;\\n  }\\n  return 0;\\n}\\n', {path:'f.js'}) → m.language === 'javascript', m.functions === 1, m.code === 6, m.comment === 0, m.blank === 1, m.decisions === 1, m.complexity === 2, m.todos === 0, m.lines === 6; const c = CM.analyzeText('// note\\nconst a = 1;\\n\\nconst b = 2; // TODO later\\n', {path:'a.js'}) → c.comment === 1, c.code === 2, c.blank === 2, c.todos === 1, c.lines === 4; const p = CM.analyzeText('class A:\\n    def m(self, x):\\n        if x:\\n            return 1\\n        return 0\\n', {path:'a.py'}) → p.language === 'python', p.classes === 1, p.functions === 1, p.decisions >= 1."
+    }
+  ],
+  "verify": {
+    "commands": [
+      "node --test test/generated-semver.test.cjs test/generated-metrics.test.cjs test/generated-extract.test.cjs test/generated-codemetrics.test.cjs"
+    ]
+  }
+}

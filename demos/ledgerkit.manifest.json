@@ -1,0 +1,126 @@
+{
+  "name": "ledgerkit",
+  "description": "Zero-dependency double-entry accounting library (ESM, Node 20+) built by the codeforge parallel AI engine.",
+  "context": "ledgerkit is a zero-dependency double-entry accounting library in plain Node.js ESM (package.json has type: module, Node 20+). Money is always an object {cents: integer, currency: 'USD'} — never floats. Use only Node built-ins and local relative imports WITH the .js extension (e.g. import { parseMoney } from './money.js'). Errors are LedgerError instances from src/errors.js. Files are small, pure and testable; no console output in library modules.",
+  "tasks": [
+    {
+      "path": "src/errors.js",
+      "prompt": "Error primitives used by every ledgerkit module.",
+      "targetLines": 40,
+      "contract": "export class LedgerError extends Error { constructor(code, message, details) } with name='LedgerError', properties code and details (details optional, default null). export function invariant(condition, code, message, details) — throws new LedgerError(code, message, details) when condition is falsy, returns true otherwise. export function isLedgerError(value) — returns true when value instanceof LedgerError."
+    },
+    {
+      "path": "src/dates.js",
+      "prompt": "UTC date helpers for journal entries and report ranges.",
+      "targetLines": 90,
+      "contract": "import { LedgerError } from './errors.js'. export function parseDate(input) → Date at UTC midnight; accepts a Date or a 'YYYY-MM-DD' string; throws LedgerError('DATE_INVALID', ...) for invalid dates (including impossible dates like 2024-02-31). export function formatDate(date) → 'YYYY-MM-DD'. export function monthRange(date) → {start: 'YYYY-MM-01', end: 'YYYY-MM-<lastDay>'} inclusive. export function quarterRange(date) → {start, end} inclusive. export function inRange(dateStr, range) → boolean, lexicographic compare of 'YYYY-MM-DD' strings, range may be {start?: string, end?: string} with either bound optional."
+    },
+    {
+      "path": "src/money.js",
+      "prompt": "Integer-cent money arithmetic with parsing, formatting and allocation. Never use floats for stored amounts.",
+      "targetLines": 170,
+      "contract": "import { LedgerError } from './errors.js'. export function parseMoney(input, currency = 'USD') → {cents: integer, currency: 3-letter uppercase} ; accepts a number (Math.round(Math.abs(v)*100) with sign kept), or a string with optional currency symbol ($ € £ ₹), optional thousands commas, optional leading minus or wrapped in parentheses for negative, at most 2 decimals; throws LedgerError('MONEY_INVALID', ...) for anything else (including >2 decimal digits or non-numeric text). export function formatMoney(money) → e.g. '$1,234.56', '-$5.00', '€10.50', fallback 'CUR 1.00' for unknown currency codes; zero → '$0.00' for USD. export function addMoney(a, b) and subMoney(a, b) → new Money; throw LedgerError('CURRENCY_MISMATCH', ...) when currencies differ. export function mulMoney(money, factor) → new Money rounded half away from zero to whole cents. export function negateMoney(money). export function zeroMoney(currency = 'USD'). export function allocateMoney(money, ratios) → array of Money values using the largest-remainder method; ratios must be a non-empty array of non-negative numbers with positive sum (LedgerError('ALLOCATE_INVALID') otherwise); the returned cents always sum exactly to money.cents and keep the sign."
+    },
+    {
+      "path": "src/chart.js",
+      "prompt": "Chart of accounts: account types, normal balances, account code validation and an in-memory chart.",
+      "targetLines": 150,
+      "deps": [
+        "src/errors.js"
+      ],
+      "contract": "import { LedgerError, invariant } from './errors.js'. export const ACCOUNT_TYPES = ['asset','liability','equity','income','expense']. export function normalBalance(type) → 'debit' for asset/expense and 'credit' for liability/equity/income; throws LedgerError('ACCOUNT_TYPE_INVALID', ...) otherwise. export function validateAccountCode(code) → true when code is a string matching /^[0-9]{4}(-[0-9A-Z]+)*$/ else throws LedgerError('ACCOUNT_CODE_INVALID', ...). export function createChart() → { addAccount({code, name, type}), get(code), has(code), list(), size() }: addAccount validates code + type, rejects duplicates with LedgerError('ACCOUNT_DUPLICATE', ...), stores a frozen account {code, name, type} and returns it; list() returns accounts sorted by code; get(code) returns the account or undefined; size() returns the count."
+    },
+    {
+      "path": "src/journal.js",
+      "prompt": "Double-entry journal: posting balanced entries with validation, lookups, date-range filtering and debit/credit totals.",
+      "targetLines": 200,
+      "deps": [
+        "src/errors.js",
+        "src/money.js",
+        "src/dates.js"
+      ],
+      "contract": "import { LedgerError, invariant } from './errors.js'; import { parseMoney, addMoney, zeroMoney } from './money.js'; import { parseDate, formatDate } from './dates.js'. export const DEFAULT_CURRENCY = 'USD'. export function createJournal(chart, opts = {}) → { post(input), entries(), get(id), count(), entriesInRange(start, end), totalDebits(), totalCredits() }. post({ date, memo, lines, currency }): date parsed via parseDate and stored as 'YYYY-MM-DD'; memo defaults to ''; lines must be an array with at least 2 lines; each line { account, debit?, credit? } — account must exist in chart (else LedgerError('ACCOUNT_UNKNOWN', ...)), exactly one of debit or credit must be provided and parse to a positive Money amount (LedgerError('LINE_INVALID', ...) for zero/negative/both/neither), currencies must match the entry currency (LedgerError('CURRENCY_MISMATCH', ...)); total debits must equal total credits in cents (LedgerError('UNBALANCED', '<debits> vs <credits>' message)); ids are sequential strings 'E-0001', 'E-0002', ...; the stored entry is frozen { id, date, memo, currency, lines: [{account, debit: Money|null, credit: Money|null}], createdAt } and returned. entries() → array copy in posting order. get(id) → entry or undefined. count() → number of entries. entriesInRange(start, end) → entries whose date is within [start, end] inclusive; undefined bounds are open. totalDebits() / totalCredits() → Money totals across all entries."
+    },
+    {
+      "path": "src/csv.js",
+      "prompt": "RFC 4180 style CSV writing/parsing plus journal entry export/import helpers.",
+      "targetLines": 130,
+      "deps": [
+        "src/journal.js"
+      ],
+      "contract": "export function toCsv(rows) → CSV string with \\n line endings, quoting cells that contain a comma, quote or newline by doubling inner quotes (rows = array of arrays). export function parseCsv(text) → array of row arrays of strings; handles quoted cells with commas, doubled quotes and embedded newlines; ignores a trailing empty final line. export function exportEntriesCsv(journal) → CSV string with header ['entry','date','memo','account','debit','credit'] followed by one row per journal line (the debit or credit amount formatted as plain decimal with 2 decimals like '10.00', the other side empty string). export function importEntriesCsv(text) → array of objects { entry, date, memo, account, debit, credit } (strings as they appear in the CSV)."
+    },
+    {
+      "path": "test/money.test.js",
+      "prompt": "node:test suite covering src/money.js parsing, formatting, arithmetic and allocation.",
+      "targetLines": 70,
+      "deps": [
+        "src/money.js",
+        "src/errors.js"
+      ],
+      "contract": "The first lines of the file MUST be exactly: import test from 'node:test'; import assert from 'node:assert/strict'; import { parseMoney, formatMoney, addMoney, subMoney, mulMoney, allocateMoney } from '../src/money.js'; import { LedgerError } from '../src/errors.js'; — NEVER import assert from 'node:test'. parseMoney('$1,234.56') deepStrictEqual { cents: 123456, currency: 'USD' }; parseMoney(19.99).cents === 1999; parseMoney('-5').cents === -500; parseMoney('(12.50)').cents === -1250; parseMoney('abc') throws (err) => err instanceof LedgerError && err.code === 'MONEY_INVALID'; formatMoney({ cents: 123456, currency: 'USD' }) === '$1,234.56'; formatMoney({ cents: -500, currency: 'USD' }) === '-$5.00'; addMoney cents 150 + 250 → 400; subMoney → -100; mulMoney({ cents: 333, currency: 'USD' }, 1.5).cents === 500; allocateMoney({ cents: 100, currency: 'USD' }, [1, 1, 1]) → 3 parts summing to 100 with first part 34."
+    },
+    {
+      "path": "test/journal.test.js",
+      "prompt": "node:test suite for src/chart.js and src/journal.js.",
+      "targetLines": 90,
+      "deps": [
+        "src/chart.js",
+        "src/journal.js"
+      ],
+      "contract": "The first lines of the file MUST be exactly: import test from 'node:test'; import assert from 'node:assert/strict'; import { createChart, normalBalance } from '../src/chart.js'; import { createJournal } from '../src/journal.js'; import { LedgerError } from '../src/errors.js'; — NEVER import assert from 'node:test'. API usage (authoritative): const chart = createChart(); chart.addAccount({ code: '1000', name: 'Cash', type: 'asset' }); chart.addAccount({ code: '4000', name: 'Sales', type: 'income' }); chart.addAccount({ code: '5000', name: 'Rent Expense', type: 'expense' }); chart.get('1000').name === 'Cash'; chart.list().length === 3; normalBalance('asset') === 'debit'; normalBalance('income') === 'credit'; normalBalance('foo') throws code 'ACCOUNT_TYPE_INVALID'; duplicate addAccount({ code: '1000', name: 'Dup', type: 'asset' }) throws code 'ACCOUNT_DUPLICATE'; a line with unknown account '9999' throws code 'ACCOUNT_UNKNOWN'. const journal = createJournal(chart); posting { date: '2026-01-10', memo: 'sale', lines: [{ account: '1000', debit: 100 }, { account: '4000', credit: 100 }] } → id 'E-0001', count() === 1; unbalanced entry throws 'UNBALANCED'; a line with both debit and credit throws 'LINE_INVALID'; post { date: '2026-02-01', memo: 'rent', lines: [{ account: '5000', debit: 40 }, { account: '1000', credit: 40 }] }; totalDebits().cents === 14000; entriesInRange('2026-02-01', '2026-02-28').length === 1. Error assertions: assert.throws(fn, (err) => err instanceof LedgerError && err.code === 'CODE')."
+    },
+    {
+      "path": "src/reports.js",
+      "prompt": "Accounting reports computed from a journal and chart: account balance, trial balance, income statement, balance sheet.",
+      "targetLines": 180,
+      "deps": [
+        "src/errors.js",
+        "src/money.js",
+        "src/chart.js",
+        "src/journal.js"
+      ],
+      "contract": "import { LedgerError } from './errors.js'; import { addMoney, subMoney, zeroMoney } from './money.js'; import { normalBalance } from './chart.js'. export function accountBalance(journal, chart, code) → Money: for a debit-normal account = debits - credits, for a credit-normal account = credits - debits (throws LedgerError('ACCOUNT_UNKNOWN', ...) if the account code is unknown in the chart). export function trialBalance(journal, chart) → { rows: [{code, name, type, debit: Money, credit: Money}] sorted by code with raw totals per account, totalDebit: Money, totalCredit: Money, balanced: boolean (totalDebit.cents === totalCredit.cents) }. export function incomeStatement(journal, chart, range) → { income: Money, expenses: Money, netIncome: Money } (income - expenses), summing entries optionally filtered with journal.entriesInRange(range.start, range.end) when range is provided. export function balanceSheet(journal, chart, range) → { assets: Money, liabilities: Money, equity: Money, retainedEarnings: Money, balanced: boolean } where retainedEarnings = income - expenses and balanced means assets.cents === liabilities.cents + equity.cents + retainedEarnings.cents. Use the journal currency (first entry currency or 'USD' for zero totals). EXACT SIGN RULES (balanceSheet): for an asset account add (debit - credit) of each line; for a liability or equity account add (credit - debit) of each line. So with entries debit Cash 1000 / credit Capital 1000, debit Cash 300 / credit Sales 300, debit Rent 120 / credit Cash 120: assets = 100000 + 30000 - 12000 = 118000 cents (NOT 142000), liabilities = 0, equity = 100000, retainedEarnings = 18000, balanced = (118000 === 0 + 100000 + 18000) = true. incomeStatement: income = sum over income accounts of (credit - debit), expenses = sum over expense accounts of (debit - credit), netIncome = income - expenses. trialBalance rows carry raw totals: debit total of each account's lines and credit total of each account's lines, sorted by code; totalDebit = sum of row debit totals, totalCredit = sum of row credit totals, balanced = totalDebit.cents === totalCredit.cents."
+    },
+    {
+      "path": "src/store.js",
+      "prompt": "JSON serialization and deserialization of a chart + journal (round-trip without losing ids or balances).",
+      "targetLines": 100,
+      "deps": [
+        "src/chart.js",
+        "src/journal.js",
+        "src/errors.js"
+      ],
+      "contract": "import { createChart } from './chart.js'; import { createJournal } from './journal.js'; import { LedgerError } from './errors.js'. export function serializeLedger(chart, journal) → JSON string of { version: 1, accounts: chart.list(), entries: journal.entries() } (Money objects stay {cents, currency}). export function deserializeLedger(text) → { chart, journal } rebuilt through createChart() + addAccount for every stored account and createJournal(chart) + post for every stored entry (convert each money side to a decimal number cents/100 for posting, preserving currency); throws LedgerError('STORE_INVALID', ...) when the text is not valid JSON or lacks accounts/entries arrays. Round-trip keeps ids (E-0001...), dates, memos and totals."
+    },
+    {
+      "path": "test/reports.test.js",
+      "prompt": "node:test suite for src/reports.js and src/store.js round-trip.",
+      "targetLines": 100,
+      "deps": [
+        "src/reports.js",
+        "src/store.js",
+        "src/chart.js",
+        "src/journal.js"
+      ],
+      "contract": "The first lines of the file MUST be exactly: import test from 'node:test'; import assert from 'node:assert/strict'; import { createChart } from '../src/chart.js'; import { createJournal } from '../src/journal.js'; import { accountBalance, trialBalance, incomeStatement, balanceSheet } from '../src/reports.js'; import { serializeLedger, deserializeLedger } from '../src/store.js'; NEVER import assert from 'node:test' — assert.strictEqual only exists on node:assert/strict. Chart: addAccount({ code: '1000', name: 'Cash', type: 'asset' }), { code: '2000', name: 'Payable', type: 'liability' }, { code: '3000', name: 'Capital', type: 'equity' }, { code: '4000', name: 'Sales', type: 'income' }, { code: '5000', name: 'Rent', type: 'expense' }. Entries (amounts in dollars become cents ×100): debit Cash 1000 / credit Capital 1000; debit Cash 300 / credit Sales 300; debit Rent 120 / credit Cash 120. Assertions that must hold: trialBalance(journal, chart).balanced === true and totalDebit.cents === 142000; accountBalance(journal, chart, '1000').cents === 118000; accountBalance(journal, chart, '4000').cents === 30000; incomeStatement(journal, chart) → income.cents 30000, expenses.cents 12000, netIncome.cents 18000; balanceSheet(journal, chart) → balanced true, assets.cents 118000, liabilities.cents 0, equity.cents 100000, retainedEarnings.cents 18000; deserializeLedger(serializeLedger(chart, journal)).journal.totalDebits().cents === 142000."
+    },
+    {
+      "path": "bin/ledger.js",
+      "prompt": "Small ESM CLI for ledgerkit: --help, --version and a 'demo' command that builds an in-memory ledger, posts two entries and prints the trial balance using src modules.",
+      "targetLines": 110,
+      "deps": [
+        "src/chart.js",
+        "src/journal.js",
+        "src/reports.js",
+        "src/money.js"
+      ],
+      "contract": "#!/usr/bin/env node at line 1. imports createChart from '../src/chart.js', createJournal from '../src/journal.js', trialBalance from '../src/reports.js', formatMoney from '../src/money.js'. export function main(argv) → number (exit code): '--help' prints usage lines and returns 0; '--version' prints '0.1.0' and returns 0; 'demo' builds a chart (1000 Cash asset, 4000 Sales income, 5000 Rent expense), posts a 100.00 sale and a 40.00 rent entry, prints trial-balance rows with formatMoney and returns 0; unknown commands print 'unknown command' to console.error and return 1. When run directly (import.meta.url === pathToFileURL(process.argv[1]).href check with pathToFileURL from 'node:url') set process.exitCode = main(process.argv.slice(2))."
+    }
+  ],
+  "verify": {
+    "commands": [
+      "node --test"
+    ]
+  }
+}

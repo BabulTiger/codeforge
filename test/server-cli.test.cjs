@@ -70,7 +70,7 @@ test('mcp server: full JSON-RPC session over stdio (initialize â†’ tools/list â†
   const info = await srv.request(4, 'tools/call', { name: 'cf_info', arguments: {} });
   const infoData = JSON.parse(info.result.content[0].text);
   assert.equal(infoData.name, 'codeforge');
-  assert.equal(infoData.version, '0.3.0');
+  assert.equal(infoData.version, '0.3.1');
   assert.equal(infoData.tools, names.length);
   assert.equal(infoData.blueprints.length, 13);
   assert.equal(info.result.isError, false);
@@ -250,9 +250,9 @@ test('cli: write, split, verify, state, resume, metrics, schedule, doctor, selft
 
   const help = cli(['--help']);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /codeforge v0\.3\.0/);
+  assert.match(help.stdout, /codeforge v0\.3\.1/);
   const version = cli(['--version']);
-  assert.equal(version.stdout.trim(), '0.3.0');
+  assert.equal(version.stdout.trim(), '0.3.1');
 });
 
 test('cli: ai providers lists providers and reports the auto-detected one (no network)', () => {

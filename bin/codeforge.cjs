@@ -173,6 +173,7 @@ async function main() {
         const common = {
           root, maxWorkers: Number(flags['max-workers']) || undefined, forceProbe: !!flags.force,
           maxRepair: flags['max-repair'] !== undefined ? Number(flags['max-repair']) : undefined,
+          maxFixRounds: flags['max-fix'] !== undefined ? Number(flags['max-fix']) : undefined,
           provider: typeof flags.provider === 'string' ? flags.provider : undefined, model: typeof flags.model === 'string' ? flags.model : undefined,
           maxOutputTokens: Number(flags['max-output']) || undefined, timeoutMs: Number(flags['timeout-ms']) || undefined,
           onEvent: eventLine,

@@ -114,6 +114,27 @@ test('megabuild: failed verification triggers an AI fix pass with labelled files
   assert.equal(report.verification.ok, true);
 });
 
+test('megabuild: a fix that corrupts a file (syntax error) is reverted and rejected', async (t) => {
+  const srv = await createMockServer((ctx) => {
+    if (/Verification failed/i.test(ctx.userText)) {
+      // fenced / labelled repair that truncates the file → invalid JS → must be rejected + reverted
+      return { content: '### FILE: src/value.js\n```js\nexport const value = ;\n```', completionTokens: 20 };
+    }
+    const file = fileFromPrompt(ctx.userText);
+    if (file === 'src/value.js') return { content: '```js\nexport const value = 1;\n```', completionTokens: 20 };
+    return { content: 'x'.repeat(200), completionTokens: 50 };
+  });
+  t.after(() => srv.close());
+  const root = tmp(t);
+  const manifest = { name: 'revert-demo', tasks: [{ path: 'src/value.js', prompt: 'value' }], verify: { commands: ['node -e "process.exit(1)"'] } };
+  const report = await MB.runMegaBuild(root, manifest, { client: clientFor(srv), workers: 1, maxFixRounds: 1 });
+  assert.equal(report.status, 'FAIL');
+  assert.equal(report.fixRounds.length, 1);
+  assert.equal(report.fixRounds[0].files.length, 0, 'corrupt fix must not be applied');
+  assert.match(report.fixRounds[0].rejected[0].error, /fix rejected \(syntax\)/);
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'original content restored');
+});
+
 test('megabuild: verification failure with maxFixRounds 0 reports FAIL honestly', async (t) => {
   const srv = await createMockServer((ctx) => {
     const file = fileFromPrompt(ctx.userText);
