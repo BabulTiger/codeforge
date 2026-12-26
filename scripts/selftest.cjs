@@ -211,7 +211,14 @@ async function main() {
     eq(okJs.ok, true, `ok.js → ${JSON.stringify(okJs)}`);
     const badAbs = U.safeJoin(root, 'bad.js');
     const probe = U.runCommand(`node --check "${badAbs.replace(/"/g, '\\"')}"`, { timeoutMs: 20000 });
-    eq(badJs.ok, false, `bad.js → ${JSON.stringify(badJs)} · probe ${JSON.stringify(probe)} · content ${JSON.stringify(U.readText(badAbs))} · shell node ${JSON.stringify(U.runCommand('node --version', { timeoutMs: 10000 }).stdout.trim())} · process ${process.version}`);
+    const { spawnSync: sp } = require('child_process');
+    const direct = sp(process.execPath, ['--check', badAbs], { encoding: 'utf8' });
+    const cwdProbe = path.join(process.cwd(), `.cf-probe-bad-${process.pid}.js`);
+    fs.writeFileSync(cwdProbe, 'export const = ;\n');
+    const cwdShell = U.runCommand(`node --check "${cwdProbe}"`, { timeoutMs: 20000 });
+    try { fs.unlinkSync(cwdProbe); } catch { /* ignore */ }
+    const envDump = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^NODE|^npm_config|^GITHUB_ACTIONS$|^CI$|^RUNNER_OS$|^TMP|^TEMP/i.test(k)));
+    eq(badJs.ok, false, `bad.js → ${JSON.stringify(badJs)} · probe ${JSON.stringify(probe)} · direct ${JSON.stringify({ status: direct.status, stderr: String(direct.stderr).slice(0, 100) })} · cwdShell ${JSON.stringify(cwdShell)} · badAbs ${badAbs} · execPath ${process.execPath} · env ${JSON.stringify(envDump)} · content ${JSON.stringify(U.readText(badAbs))}`);
     eq(okJson.ok, true, `ok.json → ${JSON.stringify(okJson)}`);
     eq(badJson.ok, false, `bad.json → ${JSON.stringify(badJson)}`);
     eq(VF.syntaxCheck(root, 'readme.md').kind, 'skipped', 'readme.md should be skipped');
