@@ -141,7 +141,7 @@ Returns: `{ snapshot, openWrites[], readyTasks[], files[] (last 30 ledger entrie
 
 ## 19. `cf_verify`
 Args: `root?`, `files?` (syntax-check list; default all ledger files), `commands?` (array of strings or `{name, cmd, timeoutMs}`), `task?`, `concurrency?` (default 3)
-Behaviour: runs syntax gates (JS via `node --check`, JSON parse, Python `py_compile`) and the given commands in parallel; appends a hash-chained proof to `.forge/proofs.jsonl`.
+Behaviour: runs syntax gates (JS: CommonJS via in-process `vm.Script`, ESM via `node --input-type=module --check` on stdin, module kind from the nearest `package.json`; JSON parse; Python `py_compile`) and the given commands in parallel; appends a hash-chained proof to `.forge/proofs.jsonl`.
 Returns the proof record + `{ syntax, ms }`: `{ id, ts, verdict: "PASS"|"FAIL", passed, failed, total, checks[], prevHash, hash, summary }`.
 
 ## 20. `cf_syntax`

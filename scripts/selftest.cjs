@@ -29,6 +29,7 @@ function group(name) { section = name; }
 function record(name, fn) { tests.push({ section, name, fn }); }
 function ok(v, msg) { if (!v) throw new Error(msg || `expected truthy, got ${JSON.stringify(v)}`); }
 function eq(a, b, msg) { if (a !== b) throw new Error(`${msg || 'not equal'}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); }
+function eqLazy(a, b, msgFn) { if (a !== b) throw new Error(`${msgFn()}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); }
 function deep(a, b, msg) { const x = JSON.stringify(a); const y = JSON.stringify(b); if (x !== y) throw new Error(`${msg || 'not deep equal'}: got ${x}, expected ${y}`); }
 function throws(fn, re) { let threw = null; try { fn(); } catch (e) { threw = e; } if (!threw) throw new Error('expected throw'); if (re && !re.test(threw.message)) throw new Error(`error "${threw.message}" does not match ${re}`); }
 const tmpRoots = [];
@@ -208,21 +209,22 @@ async function main() {
     const badJs = VF.syntaxCheck(root, 'bad.js');
     const okJson = VF.syntaxCheck(root, 'ok.json');
     const badJson = VF.syntaxCheck(root, 'bad.json');
-    eq(okJs.ok, true, `ok.js → ${JSON.stringify(okJs)}`);
-    const badAbs = U.safeJoin(root, 'bad.js');
-    const probe = U.runCommand(`node --check "${badAbs.replace(/"/g, '\\"')}"`, { timeoutMs: 20000 });
-    const { spawnSync: sp } = require('child_process');
-    const direct = sp(process.execPath, ['--check', badAbs], { encoding: 'utf8' });
-    const cwdProbe = path.join(process.cwd(), `.cf-probe-bad-${process.pid}.js`);
-    fs.writeFileSync(cwdProbe, 'export const = ;\n');
-    const cwdShell = U.runCommand(`node --check "${cwdProbe}"`, { timeoutMs: 20000 });
-    try { fs.unlinkSync(cwdProbe); } catch { /* ignore */ }
-    const envDump = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^NODE|^npm_config|^GITHUB_ACTIONS$|^CI$|^RUNNER_OS$|^TMP|^TEMP/i.test(k)));
-    eq(badJs.ok, false, `bad.js → ${JSON.stringify(badJs)} · probe ${JSON.stringify(probe)} · direct ${JSON.stringify({ status: direct.status, stderr: String(direct.stderr).slice(0, 100) })} · cwdShell ${JSON.stringify(cwdShell)} · badAbs ${badAbs} · execPath ${process.execPath} · env ${JSON.stringify(envDump)} · content ${JSON.stringify(U.readText(badAbs))}`);
-    eq(okJson.ok, true, `ok.json → ${JSON.stringify(okJson)}`);
-    eq(badJson.ok, false, `bad.json → ${JSON.stringify(badJson)}`);
+    const detail = (r) => JSON.stringify(r);
+    eqLazy(okJs.ok, true, () => `ok.js → ${detail(okJs)}`);
+    eqLazy(badJs.ok, false, () => `bad.js → ${detail(badJs)} (node ${process.version}, ${process.platform})`);
+    eqLazy(okJson.ok, true, () => `ok.json → ${detail(okJson)}`);
+    eqLazy(badJson.ok, false, () => `bad.json → ${detail(badJson)}`);
     eq(VF.syntaxCheck(root, 'readme.md').kind, 'skipped', 'readme.md should be skipped');
     eq(VF.syntaxCheckMany(root, ['ok.js', 'bad.js']).failed.length, 1, 'syntaxCheckMany failed count');
+    // regression: a bare directory (no ancestor package.json) must still catch ESM + CJS syntax errors
+    fs.writeFileSync(path.join(root, 'esm-ok.js'), 'export const x = 1;\nexport default x;\n');
+    fs.writeFileSync(path.join(root, 'esm-bad.js'), 'export function broken( {\n');
+    fs.writeFileSync(path.join(root, 'cjs-ok.cjs'), 'const x = 1;\nmodule.exports = x;\n');
+    fs.writeFileSync(path.join(root, 'cjs-bad.cjs'), 'const = 1;\n');
+    eq(VF.syntaxCheck(root, 'esm-ok.js').ok, true, 'esm-ok.js');
+    eq(VF.syntaxCheck(root, 'esm-bad.js').ok, false, 'esm-bad.js');
+    eq(VF.syntaxCheck(root, 'cjs-ok.cjs').ok, true, 'cjs-ok.cjs');
+    eq(VF.syntaxCheck(root, 'cjs-bad.cjs').ok, false, 'cjs-bad.cjs');
   });
   record('parseTestOutput across runners', () => {
     deep(VF.parseTestOutput('ℹ tests 9\nℹ pass 9\nℹ fail 0\n'), { runner: 'node:test', tests: 9, pass: 9, fail: 0 });

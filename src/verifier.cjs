@@ -11,6 +11,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
+const { spawnSync } = require('child_process');
 const U = require('./util.cjs');
 
 /* ------------------------------------------------------------------ command runner */
@@ -43,6 +45,54 @@ async function runChecks(checks, opts = {}) {
 }
 
 /* ------------------------------------------------------------------ syntax gates */
+/**
+ * How Node would load a JS file: 'esm' | 'cjs' | 'auto' (syntax detection applies).
+ * `node --check <file>` alone is unreliable: for a .js file with no ancestor package.json, Node 20.19+/22/24.18
+ * can exit 0 on an ESM syntax error (module-detection path). So CJS is parsed in-process with vm.Script and
+ * ESM is checked through stdin with an explicit --input-type=module.
+ */
+function moduleKind(abs) {
+  const ext = path.extname(abs).toLowerCase();
+  if (ext === '.mjs') return 'esm';
+  if (ext === '.cjs') return 'cjs';
+  let dir = path.dirname(abs);
+  for (let i = 0; i < 64; i++) {
+    const pj = path.join(dir, 'package.json');
+    if (U.exists(pj)) {
+      const pkg = U.readJson(pj, null);
+      if (pkg && pkg.type === 'module') return 'esm';
+      if (pkg && pkg.type === 'commonjs') return 'cjs';
+      return 'auto';
+    }
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return 'auto';
+}
+
+function parseCjs(text, filename) {
+  try { new vm.Script(text, { filename }); return { ok: true }; }
+  catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
+}
+
+function parseEsm(text) {
+  const r = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: text, encoding: 'utf8', timeout: 20000 });
+  if (r.status === 0) return { ok: true };
+  const out = `${r.stderr || ''}\n${r.stdout || ''}`.trim();
+  return { ok: false, error: out.split('\n').filter((l) => l.trim()).slice(0, 4).join(' | ') || 'syntax error' };
+}
+
+function checkJavaScript(abs, text) {
+  const kind = moduleKind(abs);
+  if (kind === 'esm') return parseEsm(text);
+  const cjs = parseCjs(text, abs);
+  if (cjs.ok || kind === 'cjs') return cjs;
+  // 'auto': an ESM-syntax failure in script mode is retried as a module (mirrors Node's syntax detection)
+  if (/Unexpected token 'export'|Unexpected token 'import'|Cannot use import statement outside a module|await is only valid|Cannot use 'import\.meta'/i.test(cjs.error)) return parseEsm(text);
+  return cjs;
+}
+
 function syntaxCheck(root, rel) {
   const abs = U.safeJoin(root, rel);
   const ext = path.extname(rel).toLowerCase();
@@ -51,8 +101,10 @@ function syntaxCheck(root, rel) {
     catch (e) { return { ok: false, path: rel, kind: 'json', error: e.message }; }
   }
   if (['.js', '.cjs', '.mjs'].includes(ext)) {
-    const r = U.runCommand(`node --check "${abs.replace(/"/g, '\\"')}"`, { timeoutMs: 20000 });
-    return { ok: r.ok, path: rel, kind: 'javascript', error: r.ok ? undefined : (r.stderr || r.stdout).trim().split('\n').slice(0, 4).join(' | ') };
+    const text = U.readText(abs, null);
+    if (text === null) return { ok: false, path: rel, kind: 'javascript', error: 'cannot read file' };
+    const r = checkJavaScript(abs, text);
+    return { ok: r.ok, path: rel, kind: 'javascript', error: r.ok ? undefined : r.error };
   }
   if (ext === '.py') {
     const r = U.runCommand(`python -m py_compile "${abs.replace(/"/g, '\\"')}"`, { timeoutMs: 20000 });

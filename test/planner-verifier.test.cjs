@@ -194,6 +194,42 @@ test('verifier: syntaxCheck handles JS, JSON, Python availability and skips unkn
   assert.equal(VF.syntaxCheckMany(root, ['ok.js', 'ok.json']).ok, true);
 });
 
+test('verifier: syntaxCheck catches CJS and ESM errors without relying on an ancestor package.json', (t) => {
+  // Regression: `node --check <file>` can exit 0 on an ESM syntax error when the file has no ancestor
+  // package.json (module-detection path in Node 20.19+/22/24.18). syntaxCheck must not depend on that.
+  const root = tmp(t);
+  fs.writeFileSync(path.join(root, 'esm-ok.js'), 'export const a = 1;\nexport default a;\n');
+  fs.writeFileSync(path.join(root, 'esm-bad.js'), 'export const = ;\n');
+  fs.writeFileSync(path.join(root, 'esm-bad2.js'), 'export function broken( {\n  return 1;\n}\n');
+  fs.writeFileSync(path.join(root, 'cjs-ok.js'), 'const a = 1;\nmodule.exports = a;\n');
+  fs.writeFileSync(path.join(root, 'cjs-bad.js'), 'const a = ;\nmodule.exports = a;\n');
+  fs.writeFileSync(path.join(root, 'tla-ok.js'), 'const v = await Promise.resolve(1);\nexport default v;\n');
+  fs.writeFileSync(path.join(root, 'm-ok.mjs'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(root, 'm-bad.mjs'), 'export const = ;\n');
+  fs.writeFileSync(path.join(root, 'c-ok.cjs'), 'const a = 1;\nmodule.exports = a;\n');
+  fs.writeFileSync(path.join(root, 'c-bad.cjs'), 'const = ;\n');
+
+  assert.equal(VF.syntaxCheck(root, 'esm-ok.js').ok, true);
+  assert.equal(VF.syntaxCheck(root, 'esm-bad.js').ok, false);
+  assert.equal(VF.syntaxCheck(root, 'esm-bad2.js').ok, false);
+  assert.match(VF.syntaxCheck(root, 'esm-bad.js').error, /SyntaxError|Unexpected/);
+  assert.equal(VF.syntaxCheck(root, 'cjs-ok.js').ok, true);
+  assert.equal(VF.syntaxCheck(root, 'cjs-bad.js').ok, false);
+  assert.equal(VF.syntaxCheck(root, 'tla-ok.js').ok, true);
+  assert.equal(VF.syntaxCheck(root, 'm-ok.mjs').ok, true);
+  assert.equal(VF.syntaxCheck(root, 'm-bad.mjs').ok, false);
+  assert.equal(VF.syntaxCheck(root, 'c-ok.cjs').ok, true);
+  assert.equal(VF.syntaxCheck(root, 'c-bad.cjs').ok, false);
+  assert.equal(VF.syntaxCheck(root, 'missing.js').ok, false);
+
+  // explicit package.json type controls interpretation
+  fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+  fs.writeFileSync(path.join(root, 'mod-ok.js'), 'export const z = 3;\n');
+  fs.writeFileSync(path.join(root, 'mod-bad.js'), 'export const = ;\n');
+  assert.equal(VF.syntaxCheck(root, 'mod-ok.js').ok, true);
+  assert.equal(VF.syntaxCheck(root, 'mod-bad.js').ok, false);
+});
+
 test('verifier: parseTestOutput understands node:test, TAP, pytest and jest output', () => {
   assert.deepEqual(VF.parseTestOutput('ℹ tests 12\nℹ pass 12\nℹ fail 0\n'), { runner: 'node:test', tests: 12, pass: 12, fail: 0 });
   assert.deepEqual(VF.parseTestOutput('# tests 5\n# pass 4\n# fail 1\n'), { runner: 'node:test', tests: 5, pass: 4, fail: 1 });

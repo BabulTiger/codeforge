@@ -169,7 +169,7 @@ Entity specs flow through:
 
 ## Verification gates & proofs
 
-`cf_verify` runs syntax gates (JS `node --check`, JSON parse, Python `py_compile`) over ledger files plus any commands you pass (parallel, bounded concurrency), then appends a record to `.forge/proofs.jsonl`:
+`cf_verify` runs syntax gates (JavaScript parsed in-process with `vm.Script` for CommonJS and `node --input-type=module --check` over stdin for ESM, with the module kind resolved from the nearest `package.json`; JSON parse; Python `py_compile`) over ledger files plus any commands you pass (parallel, bounded concurrency), then appends a record to `.forge/proofs.jsonl`:
 
 ```
 { id, ts, task, verdict: "PASS"|"FAIL", passed, failed, total,
@@ -216,12 +216,12 @@ Top terms by article coverage: HTTP (80%), HTML (72.4%), programming language (3
 | Gate | Command | Result (this repo) |
 | --- | --- | --- |
 | Engine assertions | `node scripts/selftest.cjs` | **58/58 PASS** |
-| Unit/integration tests | `node scripts/run-tests.cjs` (`npm test`) | **65 tests / 65 pass / 0 fail** in 6 files |
+| Unit/integration tests | `node scripts/run-tests.cjs` (`npm test`) | **66 tests / 66 pass / 0 fail** in 6 files |
 | MCP protocol | `node src/server.cjs --selftest` | **11/11 PASS** |
 | Full verification | `node scripts/verify-all.cjs` | **6/6 PASS** — selftest, test suite, protocol, blueprint sweep (7 blueprints · 82 files · 1,881 lines · 0 placeholders), 24/24 tool sweep, line gate |
 | Bench | `node bench/bench.cjs` | measured table above |
 
-Test files: `util-splitter` (12), `state-writer` (13), `planner-verifier` (14), `scheduler-metrics` (14), `blueprints` (8 — includes writing a generated express project and running its own `node --test`, writing cli-tool and executing the generated CLI, `node --check` on every generated JS file), `server-cli` (4 — real MCP session over stdio with `initialize`, `tools/list`, `tools/call`, parse errors, chunked session over protocol, plus every CLI command).
+Test files: `util-splitter` (12), `state-writer` (13), `planner-verifier` (15), `scheduler-metrics` (14), `blueprints` (8 — includes writing a generated express project and running its own `node --test`, writing cli-tool and executing the generated CLI, `node --check` on every generated JS file), `server-cli` (4 — real MCP session over stdio with `initialize`, `tools/list`, `tools/call`, parse errors, chunked session over protocol, plus every CLI command).
 
 CI (`.github/workflows/ci.yml`): Ubuntu + Windows × Node 20, 22, 24 → selftest, tests, protocol selftest, verify-all, bench.
 
@@ -240,7 +240,7 @@ research/        build-urls.cjs · wiki-bulk-fetch.cjs · make-stats.cjs · REPO
 
 ## Roadmap & honest status
 
-**v0.1.0 is a working, verified engine** — 24 MCP tools, 7 blueprints, 65 tests, 58 selftest assertions, 6/6 verify-all gates, measured benchmarks, research corpus report.
+**v0.1.0 is a working, verified engine** — 24 MCP tools, 7 blueprints, 66 tests, 58 selftest assertions, 6/6 verify-all gates, measured benchmarks, research corpus report.
 
 Not done yet (planned next phases):
 
